@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { advise, sanitize, studioCall } from './advisor.mjs';
 import { getPrograms as getGov24Programs } from './gov24.mjs';
 import { getBokjiroPrograms } from './bokjiro.mjs';
+import { getLhPrograms } from './lh.mjs'; // [1. 추가] LH 어댑터 불러오기
 
 const env = process.env;
 const files = new Map([
@@ -29,31 +30,35 @@ try {
   }
 } catch {}
 
-// 보조금24 + 복지로(중앙부처·지자체) + 기본 샘플 데이터를 중복 없이 병합
+// LH + 보조금24 + 복지로(중앙부처·지자체) + 기본 샘플 데이터를 중복 없이 병합
 async function getAllPrograms(forceRefresh = false) {
-  const [gov24, bokjiro] = await Promise.all([
+  // [2-1. 수정] Promise.all 배열에 getLhPrograms(forceRefresh) 추가
+  const [gov24, bokjiro, lh] = await Promise.all([
     getGov24Programs(forceRefresh),
-    getBokjiroPrograms(forceRefresh)
+    getBokjiroPrograms(forceRefresh),
+    getLhPrograms(forceRefresh)
   ]);
 
   const seenTitles = new Set();
   const merged = [];
 
-  // 1순위: 복지로 실시간(상세 선정기준이 풍부함), 2순위: 보조금24 실시간, 3순위: 기본 샘플
-  for (const item of [...bokjiro.programs, ...gov24.programs]) {
-    const cleanTitle = item.name.replace(/^\[(실시간|복지로|샘플)\]\s*/, '').replace(/\s+/g, '');
+  // [2-2. 수정] ...lh.programs를 배열에 추가하고 정규식에 'LH주거' 포함
+  for (const item of [...lh.programs, ...bokjiro.programs, ...gov24.programs]) {
+    const cleanTitle = item.name.replace(/^\[(실시간|복지로|LH주거|샘플)\]\s*/, '').replace(/\s+/g, '');
     if (seenTitles.has(cleanTitle)) continue;
     seenTitles.add(cleanTitle);
     merged.push(item);
   }
 
+  // [2-3. 수정] 반환값에 lhCount 및 전체 liveCount 합산 반영
   return {
     programs: merged,
     gov24Count: gov24.liveCount,
     bokjiroNationalCount: bokjiro.nationalCount,
     bokjiroLocalCount: bokjiro.localCount,
-    liveCount: gov24.liveCount + bokjiro.programs.length,
-    fetchedAt: Math.max(gov24.fetchedAt || 0, bokjiro.fetchedAt || 0) || null
+    lhCount: lh.programs.length,
+    liveCount: gov24.liveCount + bokjiro.programs.length + lh.programs.length,
+    fetchedAt: Math.max(gov24.fetchedAt || 0, bokjiro.fetchedAt || 0, lh.fetchedAt || 0) || null
   };
 }
 
@@ -78,7 +83,8 @@ http.createServer(async (req, res) => {
       sources: {
         gov24: data.gov24Count,
         bokjiroNational: data.bokjiroNationalCount,
-        bokjiroLocal: data.bokjiroLocalCount
+        bokjiroLocal: data.bokjiroLocalCount,
+        lh: data.lhCount // [3. 추가] 상태 API에서 LH 수집 건수 확인용
       },
       totalCount: data.programs.length
     });
