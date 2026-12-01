@@ -1,0 +1,235 @@
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const GOV24_BASE_URL = 'https://api.odcloud.kr/api/gov24/v3';
+const CACHE_TTL_MS = 1000 * 60 * 60 * 6; // 6시간 캐시
+
+// 기존 data/programs.js를 기본(Fallback 및 교내·재단 보완용)으로 로드
+const ctx = { window: {} };
+vm.runInNewContext(
+  readFileSync(new URL('../data/programs.js', import.meta.url), 'utf8'),
+  ctx
+);
+export const BASE_PROGRAMS = Array.isArray(ctx.window.PROGRAMS) ? ctx.window.PROGRAMS : [];
+
+let cache = {
+  fetchedAt: 0,
+  programs: BASE_PROGRAMS,
+  liveCount: 0,
+  source: 'sample'
+};
+
+// ---------------------------------------------------------
+// 1. 보조금24 응답 -> programs.js 스키마 정규화 헬퍼
+// ---------------------------------------------------------
+
+function mapCategory(field = '', name = '', purpose = '') {
+  const text = `${field} ${name} ${purpose}`;
+  if (/장학|학자금|등록금|수업료|교육비/.test(text)) return '장학금';
+  if (/주거|월세|전세|임대|기숙사|보증금|주택/.test(text)) return '주거지원';
+  if (/긴급|생계|위기|재난|의료비|체불/.test(text)) return '긴급지원';
+  if (/교통|대중교통|정기권|통학/.test(text)) return '교통비 지원';
+  return '생활비 지원';
+}
+
+function mapProvider(orgType = '', orgName = '') {
+  if (orgName.includes('재단')) return '재단';
+  if (/대학교|대학|교육청|학교/.test(orgName) || orgType.includes('교육청')) return '학교';
+  if (orgType.includes('지방자치단체') || /(특별시|광역시|특별자치시|도|시|군|구)$/.test(orgName)) return '지자체';
+  if (orgType.includes('중앙행정기관') || /(부|처|청|위원회)$/.test(orgName)) return '중앙정부';
+  return '민간기관';
+}
+
+function mapRegions(orgName = '', target = '') {
+  const regionMap = [
+    ['서울', '서울'], ['부산', '부산'], ['대구', '대구'], ['인천', '인천'],
+    ['광주', '광주'], ['대전', '대전'], ['울산', '울산'], ['세종', '세종'],
+    ['경기', '경기'], ['강원', '강원'], ['충북', '충북'], ['충청북', '충북'],
+    ['충남', '충남'], ['충청남', '충남'], ['전북', '전북'], ['전라북', '전북'],
+    ['전남', '전남'], ['전라남', '전남'], ['경북', '경북'], ['경상북', '경북'],
+    ['경남', '경남'], ['경상남', '경남'], ['제주', '제주']
+  ];
+  const found = new Set();
+  for (const [keyword, shortName] of regionMap) {
+    if (orgName.includes(keyword)) found.add(shortName);
+  }
+  if (found.size > 0) return [...found];
+  return ['전국'];
+}
+
+function mapStatuses(target = '', name = '') {
+  const text = `${target} ${name}`;
+  const statuses = new Set();
+  if (/고등학생|청소년/.test(text)) statuses.add('고등학생');
+  if (/대학생|재학생|학부생/.test(text)) statuses.add('대학생');
+  if (/대학원생|석사|박사/.test(text)) statuses.add('대학원생');
+  if (/휴학생/.test(text)) statuses.add('휴학생');
+  if (/취업준비|구직|미취업|청년|졸업/.test(text)) statuses.add('졸업·취업준비');
+
+  // 특정 신분이 명시되지 않은 청년/일반 지원사업은 대학생·취준생 모두 포함
+  if (statuses.size === 0) {
+    return ['대학생', '대학원생', '휴학생', '졸업·취업준비'];
+  }
+  return [...statuses];
+}
+
+function parseDates(raw = '') {
+  const text = String(raw || '').trim();
+  const recurring = !text || /상시|수시|연중/.test(text);
+  const matches = [...text.matchAll(/(20\d{2})[.\-/년\s]+(\d{1,2})[.\-/월\s]+(\d{1,2})/g)];
+
+  const fmt = (m) => `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  if (matches.length >= 2) {
+    return { applyStart: fmt(matches[0]), applyEnd: fmt(matches[matches.length - 1]), recurring: false };
+  }
+  if (matches.length === 1) {
+    return { applyStart: null, applyEnd: fmt(matches[0]), recurring: false };
+  }
+  return { applyStart: null, applyEnd: null, recurring };
+}
+
+function parseDocs(raw = '') {
+  const text = String(raw || '').trim();
+  if (!text || ['-', '없음', '해당없음'].includes(text)) {
+    return [{ name: '신분증 및 신청서', how: '공식 신청 페이지 또는 접수처 안내 확인' }];
+  }
+  const items = text
+    .split(/[,/\n•·▪]+/)
+    .map((s) => s.replace(/^\d+\.\s*/, '').trim())
+    .filter((s) => s.length >= 2 && s.length <= 40)
+    .slice(0, 6);
+
+  if (items.length === 0) {
+    return [{ name: text.slice(0, 35), how: '공고 상세 안내에 따라 발급·제출' }];
+  }
+  return items.map((name) => ({
+    name,
+    how: name.includes('등본') || name.includes('가족관계')
+      ? '정부24 또는 주민센터 발급'
+      : name.includes('소득') || name.includes('건강보험')
+        ? '홈택스 또는 국민건강보험공단 발급'
+        : name.includes('재학') || name.includes('성적')
+          ? '학교 포털 또는 증명서 발급기 출력'
+          : '공식 안내에 따라 준비'
+  }));
+}
+
+function normalizeGov24Item(item, detail = {}, todayStr) {
+  const serviceId = String(item['서비스ID'] || detail['서비스ID'] || '');
+  const rawName = String(item['서비스명'] || detail['서비스명'] || '지원사업').trim();
+  const purpose = String(item['서비스목적요약'] || detail['서비스목적'] || '').trim();
+  const orgName = String(item['소관기관명'] || detail['소관기관명'] || '관계기관').trim();
+  const targetText = String(detail['지원대상'] || item['지원대상'] || '').trim();
+  const criteriaText = String(detail['선정기준'] || item['선정기준'] || '').trim();
+  const benefitText = String(detail['지원내용'] || item['지원내용'] || purpose).trim();
+  const combinedCriteria = `${targetText} ${criteriaText}`;
+
+  const ageMatch = combinedCriteria.match(/만?\s*(\d{2})\s*세\s*[~～\-]\s*만?\s*(\d{2})\s*세/);
+  const { applyStart, applyEnd, recurring } = parseDates(detail['신청기한'] || item['신청기한']);
+
+  const householdTypes = [];
+  if (/1인\s*가구|단독가구/.test(combinedCriteria)) householdTypes.push('1인 가구');
+  if (/한부모/.test(combinedCriteria)) householdTypes.push('한부모 가정');
+
+  return {
+    id: `gov24-${serviceId}`,
+    name: `[실시간] ${rawName}`,
+    category: mapCategory(item['서비스분야'], rawName, purpose),
+    provider: mapProvider(item['소관기관유형'], orgName),
+    org: orgName,
+    amount: benefitText.replace(/\s+/g, ' ').slice(0, 65) || '상세 공고 확인',
+    statuses: mapStatuses(targetText, rawName),
+    regions: mapRegions(orgName, targetText),
+    grades: null,
+    minAge: ageMatch ? Number(ageMatch[1]) : null,
+    maxAge: ageMatch ? Number(ageMatch[2]) : null,
+    minGpa: null,
+    employment: /미취업|구직자|실업자/.test(combinedCriteria) ? 'unemployed' : 'any',
+    householdTypes: householdTypes.length > 0 ? householdTypes : null,
+    incomeLimits: null,
+    extraPerMember: 0,
+    applyStart,
+    applyEnd,
+    recurring,
+    updatedAt: todayStr,
+    url: detail['온라인신청사이트URL'] || item['상세조회URL'] || `https://www.gov.kr/portal/rcvfvrSvc/dtlEx/${serviceId}`,
+    channel: String(detail['신청방법'] || item['신청방법'] || '온라인 또는 방문 신청').slice(0, 40),
+    reviewer: `${orgName} (${(criteriaText || targetText || '자격 요건 심사').slice(0, 45)})`,
+    docs: parseDocs(detail['구비서류']),
+    steps: ['지원 대상 및 선정기준 확인', '신청 채널 접수', '구비서류 제출', '심사 후 지원 지급'],
+    rejectReasons: ['지원 대상 및 소득·거주 요건 미충족', '신청 기한 초과', '구비서류 누락']
+  };
+}
+
+// ---------------------------------------------------------
+// 2. 공공데이터포털 API 수집 및 캐싱
+// ---------------------------------------------------------
+
+async function fetchDetail(apiKey, serviceId) {
+  const url = `${GOV24_BASE_URL}/serviceDetail?serviceKey=${encodeURIComponent(apiKey)}&page=1&perPage=1&cond%5B%EC%84%9C%EB%B9%84%EC%8A%A4ID%3A%3AEQ%5D=${encodeURIComponent(serviceId)}`;
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    if (!res.ok) return {};
+    const body = await res.json();
+    return Array.isArray(body?.data) && body.data[0] ? body.data[0] : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function getPrograms(forceRefresh = false) {
+  const apiKey = (process.env.GOV24_API_KEY || '').trim();
+  if (!apiKey) {
+    return { programs: BASE_PROGRAMS, liveCount: 0, source: 'sample', fetchedAt: null };
+  }
+
+  const now = Date.now();
+  if (!forceRefresh && cache.liveCount > 0 && now - cache.fetchedAt < CACHE_TTL_MS) {
+    return cache;
+  }
+
+  const todayStr = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
+  const keywords = ['장학', '월세', '청년', '긴급'];
+
+  try {
+    const listResponses = await Promise.all(
+      keywords.map(async (kw) => {
+        const url = `${GOV24_BASE_URL}/serviceList?serviceKey=${encodeURIComponent(apiKey)}&page=1&perPage=8&cond%5B%EC%84%9C%EB%B9%84%EC%8A%A4%EB%AA%85%3A%3ALIKE%5D=${encodeURIComponent(kw)}`;
+        const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+        if (!res.ok) return [];
+        const body = await res.json();
+        return Array.isArray(body?.data) ? body.data : [];
+      })
+    );
+
+    // 중복 서비스ID 제거 후 최대 24건 상세 조회
+    const uniqueMap = new Map();
+    for (const rows of listResponses) {
+      for (const row of rows) {
+        const id = String(row['서비스ID'] || '');
+        if (id && !uniqueMap.has(id)) uniqueMap.set(id, row);
+      }
+    }
+    const targets = [...uniqueMap.values()].slice(0, 24);
+    const details = await Promise.all(
+      targets.map((item) => fetchDetail(apiKey, String(item['서비스ID'])))
+    );
+
+    const livePrograms = targets.map((item, idx) =>
+      normalizeGov24Item(item, details[idx], todayStr)
+    );
+
+    // 실시간 공공데이터를 상단에 배치하고 기존 샘플(교내·민간재단 등)을 하단에 병합
+    const merged = [...livePrograms, ...BASE_PROGRAMS];
+    cache = {
+      fetchedAt: now,
+      programs: merged,
+      liveCount: livePrograms.length,
+      source: livePrograms.length > 0 ? 'gov24+sample' : 'sample'
+    };
+    return cache;
+  } catch (err) {
+    console.warn('[gov24] fetch_failed, fallback to cached/sample:', err.message);
+    return cache;
+  }
+}
