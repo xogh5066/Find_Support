@@ -194,7 +194,7 @@ export async function getBokjiroPrograms(forceRefresh = false) {
   }
 
   const todayStr = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
-  const keywords = ['긴급', '청년', '주거'];
+  const keywords = ['긴급', '청년', '주거', '월세'];
 
   try {
     // 중앙부처 & 지자체 목록 병렬 호출
