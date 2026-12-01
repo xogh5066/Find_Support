@@ -189,8 +189,8 @@ export async function getPrograms(forceRefresh = false) {
   }
 
   const todayStr = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
-  const keywords = ['장학', '월세', '청년', '긴급'];
-
+  const keywords = ['장학', '월세', '전세', '보증금', '청년', '긴급'];
+  
   try {
     const listResponses = await Promise.all(
       keywords.map(async (kw) => {
