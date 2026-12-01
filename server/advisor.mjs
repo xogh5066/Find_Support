@@ -14,20 +14,40 @@ export function sanitize(body={}){
  return {profile,memos};
 }
 const reasons=(r)=>r.checks.filter(x=>x.ok!==true).map(x=>x.label).join(', ');
-export async function advise(input,callPrimary,callVerifier,today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())){
- const {profile,memos}=input;
- const a=await callPrimary({today,profile,memos,response:{state:'ok|question|not_found',programIds:['공고 ID, 최대 3건'],question:'질문 하나 또는 빈 문자열'}});
- if(!['ok','question','not_found'].includes(a?.state)) throw Error('primary_format');
- if(a.state==='question'&&!clean(a.question)) throw Error('primary_format');
- if(a.state==='ok'&&!Array.isArray(a.programIds)) throw Error('primary_format');
- const ids=a.state==='ok'?[...new Set(a.programIds)].slice(0,3):[];
- const candidates=[], cautions=[];
- for(const id of ids){
-  const p=byId.get(id); if(!p){cautions.push('자료에 없는 공고 ID를 제외했습니다.');continue;}
-  const r=E.evaluate(p,profile,today);
-  if(r.phase==='closed'||r.verdict==='mismatch'){cautions.push(`${p.name}: 마감 또는 입력 조건 불일치로 제외했습니다.`);continue;}
-  candidates.push({p,r});
- }
+export async function advise(
+  input,
+  callPrimary,
+  callVerifier,
+  today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date()),
+  programList = P
+) {
+  const activeMap = new Map(programList.map(p => [p.id, p]));
+  const { profile, memos } = input;
+  const a = await callPrimary({
+    today,
+    profile,
+    memos,
+    // AI가 실시간으로 불러온 공고 ID 목록도 참고해 추천할 수 있도록 전달
+    availablePrograms: programList.slice(0, 40).map(({ id, name, category, provider, regions, statuses }) => ({
+      id, name, category, provider, regions, statuses
+    })),
+    response: { state: 'ok|question|not_found', programIds: ['공고 ID, 최대 3건'], question: '질문 하나 또는 빈 문자열' }
+  });
+  if (!['ok', 'question', 'not_found'].includes(a?.state)) throw Error('primary_format');
+  if (a.state === 'question' && !clean(a.question)) throw Error('primary_format');
+  if (a.state === 'ok' && !Array.isArray(a.programIds)) throw Error('primary_format');
+  const ids = a.state === 'ok' ? [...new Set(a.programIds)].slice(0, 3) : [];
+  const candidates = [], cautions = [];
+  for (const id of ids) {
+    const p = activeMap.get(id);
+    if (!p) { cautions.push('자료에 없는 공고 ID를 제외했습니다.'); continue; }
+    const r = E.evaluate(p, profile, today);
+    if (r.phase === 'closed' || r.verdict === 'mismatch') {
+      cautions.push(`${p.name}: 마감 또는 입력 조건 불일치로 제외했습니다.`);
+      continue;
+    }
+    candidates.push({ p, r });
+  }
  let verification='incomplete', reviews=[];
  try{
   const v=await callVerifier({today,profile,memos,primary:{state:a.state,question:clean(a.question),programIds:ids},sourceNotices:a.state==='ok'?candidates.map(x=>x.p):P.map(({id,name,category,statuses,regions,applyStart,applyEnd})=>({id,name,category,statuses,regions,applyStart,applyEnd})),response:{stateAgrees:true,items:[{programId:'ID',agrees:true}]}});
