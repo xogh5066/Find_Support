@@ -1,7 +1,8 @@
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { advise, sanitize, studioCall } from './advisor.mjs';
-import { getPrograms } from './gov24.mjs';
+import { getPrograms as getGov24Programs } from './gov24.mjs';
+import { getBokjiroPrograms } from './bokjiro.mjs';
 
 const env = process.env;
 const files = new Map([
@@ -28,6 +29,34 @@ try {
   }
 } catch {}
 
+// 보조금24 + 복지로(중앙부처·지자체) + 기본 샘플 데이터를 중복 없이 병합
+async function getAllPrograms(forceRefresh = false) {
+  const [gov24, bokjiro] = await Promise.all([
+    getGov24Programs(forceRefresh),
+    getBokjiroPrograms(forceRefresh)
+  ]);
+
+  const seenTitles = new Set();
+  const merged = [];
+
+  // 1순위: 복지로 실시간(상세 선정기준이 풍부함), 2순위: 보조금24 실시간, 3순위: 기본 샘플
+  for (const item of [...bokjiro.programs, ...gov24.programs]) {
+    const cleanTitle = item.name.replace(/^\[(실시간|복지로|샘플)\]\s*/, '').replace(/\s+/g, '');
+    if (seenTitles.has(cleanTitle)) continue;
+    seenTitles.add(cleanTitle);
+    merged.push(item);
+  }
+
+  return {
+    programs: merged,
+    gov24Count: gov24.liveCount,
+    bokjiroNationalCount: bokjiro.nationalCount,
+    bokjiroLocalCount: bokjiro.localCount,
+    liveCount: gov24.liveCount + bokjiro.programs.length,
+    fetchedAt: Math.max(gov24.fetchedAt || 0, bokjiro.fetchedAt || 0) || null
+  };
+}
+
 const json = (res, code, data) => {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(data));
@@ -40,34 +69,33 @@ http.createServer(async (req, res) => {
   const reqUrl = new URL(req.url || '/', 'http://localhost');
   const path = reqUrl.pathname;
 
-  // 1. 서버 및 실시간 API 연동 상태 확인
   if (req.method === 'GET' && path === '/api/status') {
-    const data = await getPrograms();
+    const data = await getAllPrograms();
     return json(res, 200, {
       aiEnabled: ready,
       model: '팩트챗 추천 + 검토',
       liveApiEnabled: data.liveCount > 0,
-      liveCount: data.liveCount,
+      sources: {
+        gov24: data.gov24Count,
+        bokjiroNational: data.bokjiroNationalCount,
+        bokjiroLocal: data.bokjiroLocalCount
+      },
       totalCount: data.programs.length
     });
   }
 
-  // 2. JSON 형태로 실시간 공고 목록 조회 (필요 시 ?refresh=1 로 강제 갱신)
   if (req.method === 'GET' && path === '/api/programs') {
     const force = reqUrl.searchParams.get('refresh') === '1';
-    const data = await getPrograms(force);
-    return json(res, 200, data);
+    return json(res, 200, await getAllPrograms(force));
   }
 
-  // 3. 기존 프론트엔드가 로드하는 /data/programs.js 를 실시간 병합 데이터로 동적 서빙
   if (req.method === 'GET' && path === '/data/programs.js') {
-    const data = await getPrograms();
-    const scriptBody = `window.PROGRAMS = ${JSON.stringify(data.programs)};\nwindow.PROGRAMS_META = ${JSON.stringify({ source: data.source, liveCount: data.liveCount, fetchedAt: data.fetchedAt })};`;
+    const data = await getAllPrograms();
+    const scriptBody = `window.PROGRAMS = ${JSON.stringify(data.programs)};\nwindow.PROGRAMS_META = ${JSON.stringify({ liveCount: data.liveCount, fetchedAt: data.fetchedAt })};`;
     res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(scriptBody);
   }
 
-  // 4. AI 맞춤 상담 (실시간 불러온 공고 목록까지 포함하여 추천 및 비교)
   if (req.method === 'POST' && path === '/api/advise') {
     if (!ready) return json(res, 503, { error: 'no_key' });
     if (Date.now() - started >= 60000) { started = Date.now(); count = 0; }
@@ -90,7 +118,7 @@ http.createServer(async (req, res) => {
       }
       if (!input.memos && !input.profile.need) return json(res, 400, { error: 'input' });
 
-      const data = await getPrograms();
+      const data = await getAllPrograms();
       return json(res, 200, await advise(input, primary, verifier, undefined, data.programs));
     } catch {
       console.warn('[advisor] advice_failed');
