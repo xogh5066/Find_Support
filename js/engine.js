@@ -1,0 +1,250 @@
+/*
+ * 자격 판정 · 마감 · 추천 · 도움말 로직 (화면과 분리된 순수 함수 모음)
+ * 브라우저에서는 window.SF, Node에서는 module.exports 로 사용합니다.
+ */
+(function (root) {
+  "use strict";
+
+  const ALL_CATS = ["장학금", "주거지원", "긴급지원", "생활비 지원", "교통비 지원"];
+
+  const VERDICT_LABEL = {
+    match: "가능성 높음",
+    check: "서류·정보 확인 필요",
+    mismatch: "조건 일부 불충족"
+  };
+  const VERDICT_ORDER = { match: 0, check: 1, mismatch: 2 };
+  const PHASE_LABEL = { open: "신청 중", upcoming: "신청 예정", closed: "마감", always: "상시 모집" };
+  const STAGES = ["관심등록", "서류준비", "신청완료", "결과대기", "선정", "탈락"];
+
+  // 진단 1단계 "필요한 지원" 선택지 → 카테고리
+  const NEED_MAP = {
+    "장학금": ["장학금"],
+    "주거": ["주거지원"],
+    "긴급": ["긴급지원"],
+    "생활비·교통비": ["생활비 지원", "교통비 지원"],
+    "모름": ALL_CATS
+  };
+
+  const pad = (n) => String(n).padStart(2, "0");
+  const toDateStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const todayStr = () => toDateStr(new Date());
+  // to - from (일수)
+  const dayDiff = (from, to) =>
+    Math.round((new Date(to + "T00:00:00") - new Date(from + "T00:00:00")) / 86400000);
+  const addDays = (s, n) => {
+    const d = new Date(s + "T00:00:00");
+    d.setDate(d.getDate() + n);
+    return toDateStr(d);
+  };
+  const won = (n) => (n == null ? "-" : Number(n).toLocaleString("ko-KR") + "원");
+  const isUnknown = (v) => v === null || v === undefined || v === "" || (typeof v === "number" && isNaN(v));
+
+  function incomeLimit(p, size) {
+    if (!p.incomeLimits) return null;
+    const a = p.incomeLimits;
+    if (size <= a.length) return a[size - 1];
+    return a[a.length - 1] + (size - a.length) * (p.extraPerMember || 0);
+  }
+
+  function getPhase(p, today) {
+    if (!p.applyEnd) return "always";
+    if (p.applyStart && today < p.applyStart) return "upcoming";
+    if (today > p.applyEnd) return "closed";
+    return "open";
+  }
+
+  /**
+   * 한 제도에 대해 사용자 정보를 판정한다.
+   * 판정 우선순위: 하나라도 불충족 → mismatch, 정보 부족 → check, 모두 충족 → match
+   */
+  function evaluate(p, pr, today) {
+    pr = pr || {};
+    const checks = [];
+    const push = (key, label, value, ok, okText, failText, unknownText) => {
+      if (isUnknown(value)) {
+        checks.push({ key, label, ok: null, detail: unknownText });
+      } else {
+        checks.push({ key, label, ok: !!ok, detail: ok ? okText : failText });
+      }
+    };
+
+    // 자격 규칙이 없는 항목(공공데이터 원본 등)은 해당 항목을 건너뛴다
+    if (p.statuses) {
+      push("status", "신분", pr.status,
+        p.statuses.includes(pr.status), `${pr.status} 대상`,
+        `대상: ${p.statuses.join(", ")}`, "재학 상태를 입력하면 확인됩니다");
+    }
+
+    if (p.regions) {
+      push("region", "거주지", pr.region,
+        p.regions.includes("전국") || p.regions.includes(pr.region),
+        p.regions.includes("전국") ? "전국 대상" : `${pr.region} 대상`,
+        `대상 지역: ${p.regions.join(", ")}`, "거주 지역을 입력하면 확인됩니다");
+    }
+
+    // 원문 검수가 끝나지 않은 항목은 항상 '확인 필요'로 표시
+    if (p.needsReview) {
+      checks.push({ key: "source", label: "공고 원문", ok: null, detail: "대상 조건은 공고 원문에서 확인해야 해요" });
+    }
+
+    if (p.minAge != null || p.maxAge != null) {
+      const lo = p.minAge != null ? p.minAge : 0;
+      const hi = p.maxAge != null ? p.maxAge : 999;
+      push("age", "나이", pr.age,
+        pr.age >= lo && pr.age <= hi, "나이 조건 충족",
+        `대상 나이: ${lo}~${hi}세`, "나이를 입력하면 확인됩니다");
+    }
+
+    if (p.grades) {
+      push("grade", "학년", pr.grade,
+        p.grades.includes(pr.grade), `${pr.grade}학년 대상`,
+        `대상 학년: ${p.grades.join(", ")}학년`, "학년을 입력하면 확인됩니다");
+    }
+
+    if (p.employment === "unemployed") {
+      push("employment", "취업 여부", pr.employed,
+        pr.employed === false, "미취업 조건 충족",
+        "취업 중이면 대상이 아닙니다", "취업 여부를 입력하면 확인됩니다");
+    }
+
+    if (p.householdTypes) {
+      push("household", "가구 유형", pr.household,
+        p.householdTypes.includes(pr.household), "가구 유형 조건 충족",
+        `대상 가구: ${p.householdTypes.join(", ")}`, "가구 상황을 입력하면 확인됩니다");
+    }
+
+    if (p.minGpa != null) {
+      push("gpa", "학점", pr.gpa,
+        pr.gpa >= p.minGpa, `학점 기준 충족`,
+        `기준 학점: ${p.minGpa} 이상`, "학점을 입력하면 확인됩니다");
+    }
+
+    const limit = incomeLimit(p, pr.size || 1);
+    if (limit != null) {
+      push("income", "소득", pr.income,
+        pr.income <= limit, `월 ${won(limit)} 이하 충족`,
+        `기준: 월 ${won(limit)} 이하 (입력 ${won(pr.income)})`,
+        `기준: 월 ${won(limit)} 이하 · 소득을 입력하면 확인됩니다`);
+    }
+
+    const fails = checks.filter((c) => c.ok === false);
+    const unknown = checks.filter((c) => c.ok === null);
+    const verdict = fails.length ? "mismatch" : unknown.length ? "check" : "match";
+    const passes = checks.filter((c) => c.ok === true).map((c) => c.detail);
+
+    const reason = fails.length
+      ? `${fails.map((c) => c.label).join(", ")} 조건이 맞지 않아요`
+      : passes.length
+        ? passes.join(" · ")
+        : "입력한 정보로 확인할 조건이 없어요";
+
+    return {
+      verdict,
+      label: VERDICT_LABEL[verdict],
+      checks,
+      reason,
+      phase: getPhase(p, today),
+      dday: p.applyEnd ? dayDiff(today, p.applyEnd) : null
+    };
+  }
+
+  // 추천 정렬: 마감 제외 → 판정 순서 → 마감일 빠른 순
+  function rank(items) {
+    return items.slice().sort((a, b) =>
+      (a.r.phase === "closed") - (b.r.phase === "closed") ||
+      VERDICT_ORDER[a.r.verdict] - VERDICT_ORDER[b.r.verdict] ||
+      (a.p.applyEnd || "9999-12-31").localeCompare(b.p.applyEnd || "9999-12-31")
+    );
+  }
+
+  // 마감까지 남은 일수 (마감 없으면 null, 지났으면 음수)
+  function deadlineLeft(p, today) {
+    return p.applyEnd ? dayDiff(today, p.applyEnd) : null;
+  }
+
+  // 신규 모집 시작 여부: 시작일이 3일 전 ~ 7일 후
+  function isOpening(p, today) {
+    if (!p.applyStart) return false;
+    const diff = dayDiff(today, p.applyStart);
+    return diff >= -3 && diff <= 7;
+  }
+
+  // 공고 정보가 즐겨찾기 저장 이후 바뀌었는지
+  function changedSince(fav, p) {
+    return !!(fav && fav.seenUpdatedAt && p.updatedAt > fav.seenUpdatedAt);
+  }
+
+  function progress(done, total) {
+    return total ? Math.round((done / total) * 100) : 0;
+  }
+
+  /* ---------- 질문형 도움말 ---------- */
+
+  // "나는 뭐부터 해야 하나요?"
+  function answerNextSteps(pr, programs, today) {
+    if (!pr) {
+      return { text: "먼저 '맞춤 진단'을 완료하면 맞춤 순서를 알려드릴게요.", steps: [] };
+    }
+    const items = programs
+      .filter((p) => pr.cats.includes(p.category))
+      .map((p) => ({ p, r: evaluate(p, pr, today) }))
+      .filter((x) => x.r.phase !== "closed" && x.r.verdict !== "mismatch");
+    const best = rank(items)[0];
+    if (!best) {
+      return { text: "지금 조건에 맞는 제도가 없어요. 관심 분야나 지역 조건을 넓혀 보세요.", steps: [] };
+    }
+    const { p } = best;
+    return {
+      text: `가장 먼저 볼 제도는 "${p.name}"입니다.`,
+      steps: [
+        `자격 확인: '자세히 보기'의 대상 조건을 읽고 본인 상황과 비교하세요.`,
+        `서류 준비: ${p.docs.map((d) => d.name).join(", ")}`,
+        `접수: ${p.channel}`,
+        `마감: ${p.applyEnd ? p.applyEnd : "상시 모집"}`
+      ]
+    };
+  }
+
+  // "이 소득이면 신청 가능해요?"
+  function answerIncome(pr, programs) {
+    if (!pr || pr.income == null) {
+      return { text: "월 가구 소득을 입력하면 소득 기준이 있는 제도별로 확인해 드릴게요.", rows: [] };
+    }
+    const rows = programs
+      .filter((p) => incomeLimit(p, pr.size || 1) != null && pr.cats.includes(p.category))
+      .map((p) => {
+        const lim = incomeLimit(p, pr.size || 1);
+        return { name: p.name, ok: pr.income <= lim, detail: `기준 월 ${won(lim)} 이하 (입력 ${won(pr.income)})` };
+      });
+    return {
+      text: rows.length ? "소득 기준이 있는 제도를 기준으로 확인했어요." : "입력한 분야에 소득 기준이 있는 제도가 없어요.",
+      rows
+    };
+  }
+
+  // "재학 중인데 휴학 중이면 되나요?"
+  function answerLeave(programs) {
+    const st = (p) => p.statuses || [];
+    const withLeave = programs.filter((p) => st(p).includes("휴학생"));
+    const studentOnly = programs.filter((p) => st(p).includes("대학생") && !st(p).includes("휴학생"));
+    return {
+      text: `휴학생도 신청할 수 있는 제도는 ${withLeave.length}개, 재학생만 가능한 제도는 ${studentOnly.length}개입니다. 각 제도의 '대상 조건(신분)'을 꼭 확인하세요.`,
+      withLeave: withLeave.map((p) => p.name),
+      studentOnly: studentOnly.map((p) => p.name)
+    };
+  }
+
+  const api = {
+    ALL_CATS, VERDICT_LABEL, PHASE_LABEL, STAGES, NEED_MAP,
+    todayStr, dayDiff, addDays, won,
+    incomeLimit, getPhase, evaluate, rank,
+    deadlineLeft, isOpening, changedSince, progress,
+    answerNextSteps, answerIncome, answerLeave
+  };
+
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = api;
+  } else {
+    root.SF = api;
+  }
+})(typeof window !== "undefined" ? window : globalThis);

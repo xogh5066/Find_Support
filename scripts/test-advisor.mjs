@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {advise,sanitize} from '../server/advisor.mjs';
+const t='2026-12-01', input=sanitize({memos:['월세'],profile:{status:'대학생',region:'부산',age:22}});
+const primary=async()=>({state:'ok',programIds:['house-local-11']});
+const review=async()=>({stateAgrees:true,items:[{programId:'house-local-11',agrees:true}]});
+let x=await advise(input,primary,review,t); assert.equal(x.verification,'checked');assert.equal(x.advice.priority[0].programId,'house-local-11');
+x=await advise(input,async()=>({state:'question',question:'거주지는 어디인가요?'}),async()=>({stateAgrees:true,items:[]}),t); assert.equal(x.advice.missingInfo.length,1);
+x=await advise(input,async()=>({state:'not_found'}),async()=>({stateAgrees:true,items:[]}),t);assert.equal(x.advice.priority.length,0);
+x=await advise(input,primary,async()=>{throw Error()},t);assert.equal(x.verification,'incomplete');
+x=await advise(input,async()=>({state:'ok',programIds:['invalid','house-local-11']}),review,t);assert.equal(x.verification,'disagree');assert.equal(x.advice.priority.length,1);
+console.log('5 mock scenarios passed');

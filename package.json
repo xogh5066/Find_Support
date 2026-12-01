@@ -1,0 +1,14 @@
+{
+  "name": "support-finder",
+  "version": "0.2.0",
+  "private": true,
+  "description": "장학금·주거·긴급지원 자격 진단 웹 서비스 (AI 상담 포함)",
+  "scripts": {
+    "start": "node server/server.mjs",
+    "test": "node scripts/test-advisor.mjs",
+    "build": "node scripts/build-data.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

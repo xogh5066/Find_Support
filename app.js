@@ -1,0 +1,962 @@
+(function () {
+  "use strict";
+
+  const E = window.SF;
+  const P = window.PROGRAMS;
+
+  const K = {
+    profile: "sf2_profile",
+    fav: "sf2_fav",
+    check: "sf2_check",
+    alerts: "sf2_alerts",
+    survey: "sf2_survey",
+    notified: "sf2_notified",
+    memos: "sf2_memos"
+  };
+
+  const STATUS_OPTIONS = ["고등학생", "대학생", "대학원생", "휴학생", "졸업·취업준비"];
+  const REGION_OPTIONS = [
+    "서울", "부산", "대구", "인천", "광주", "대전", "울산", "세종",
+    "경기", "강원", "충북", "충남", "전북", "전남", "경북", "경남", "제주"
+  ];
+  const PROVIDERS = ["중앙정부", "지자체", "학교", "재단", "민간기관"];
+  const NEED_CHIPS = [
+    ["장학금", "🎓 장학금"], ["주거", "🏠 주거지원"], ["긴급", "🆘 긴급지원"],
+    ["생활비·교통비", "🚌 생활비·교통비"], ["모름", "🤔 아직 모르겠음"]
+  ];
+  const HOUSEHOLD_CHIPS = [
+    ["1인 가구", "1인 가구"], ["가족과 동거", "가족과 동거"], ["한부모 가정", "한부모 가정"], ["기타", "기타"]
+  ];
+  const EMP_CHIPS = [["미취업", "미취업"], ["취업 중", "취업 중"]];
+  const STEP_TITLES = [
+    "지금 가장 필요한 지원은 무엇인가요?",
+    "재학(신분) 상태를 알려주세요",
+    "어디에 살고 계신가요?",
+    "가구 상황을 알려주세요",
+    "마지막으로, 선택 입력이에요"
+  ];
+  const VERDICT_CLASS = { match: "ok", check: "warn", mismatch: "bad" };
+  const CARD_CLASS = { match: "match", check: "check", mismatch: "mismatch" };
+  const SURVEY_LABEL = {
+    unaware: "처음 알았다",
+    gave_up: "알았지만 포기",
+    skipped: "알았지만 안 함",
+    applied: "신청했다"
+  };
+
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => Array.from(document.querySelectorAll(s));
+  const pad = (n) => String(n).padStart(2, "0");
+  const today = () => E.todayStr();
+
+  function load(key, fallback) {
+    try {
+      const v = JSON.parse(localStorage.getItem(key));
+      return v == null ? fallback : v;
+    } catch (e) {
+      return fallback;
+    }
+  }
+  function store(key, value) {
+    localStorage.setItem(key, JSON.stringify(value));
+  }
+  const esc = (s) =>
+    String(s).replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+  const findProgram = (id) => P.find((p) => p.id === id);
+  const favs = () => load(K.fav, {});
+  const alertIds = () => load(K.alerts, []);
+  const checksStore = () => load(K.check, {});
+  const dl = (l) => (l === 0 ? "오늘" : `D-${l}`);
+  const numOrNull = (v) => (v === "" || v == null || isNaN(Number(v)) ? null : Number(v));
+
+  /* ---------- 진단 상태 ---------- */
+  const wiz = {
+    step: 0, need: null, status: null, grade: null, region: null, age: null,
+    household: null, size: 1, income: null, employed: null, gpa: null
+  };
+
+  function buildProfile(w) {
+    return {
+      cats: E.NEED_MAP[w.need] || E.NEED_MAP["모름"],
+      status: w.status || null,
+      grade: numOrNull(w.grade),
+      region: w.region || null,
+      age: numOrNull(w.age),
+      household: w.household || null,
+      size: Math.max(1, numOrNull(w.size) || 1),
+      income: numOrNull(w.income),
+      gpa: numOrNull(w.gpa),
+      employed: w.employed === "미취업" ? false : w.employed === "취업 중" ? true : null
+    };
+  }
+
+  function getProfile() {
+    const raw = load(K.profile, null);
+    return raw && raw.saved ? buildProfile(raw) : null;
+  }
+
+  /* ---------- 공통 UI ---------- */
+  let toastTimer = null;
+  function toast(msg) {
+    const el = $("#toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+  }
+
+  function emptyHTML(title, desc, action) {
+    return `<div class="empty">
+      <strong>${esc(title)}</strong>
+      <p>${esc(desc)}</p>
+      ${action || ""}
+    </div>`;
+  }
+
+  /* ---------- 진단 마법사 ---------- */
+  function chipGroup(field, items, selected) {
+    return `<div class="chips">${items.map(([v, label]) => `
+      <label class="chip">
+        <input type="radio" name="${field}" value="${esc(v)}" ${selected === v ? "checked" : ""}>
+        <span>${esc(label)}</span>
+      </label>`).join("")}</div>`;
+  }
+
+  function selectHTML(id, options, selected, placeholder) {
+    return `<select id="${id}">
+      <option value="">${esc(placeholder)}</option>
+      ${options.map((o) => `<option value="${esc(o)}" ${String(selected) === o ? "selected" : ""}>${esc(o)}</option>`).join("")}
+    </select>`;
+  }
+
+  function stepHTML(s) {
+    switch (s) {
+      case 0:
+        return chipGroup("need", NEED_CHIPS, wiz.need);
+      case 1:
+        return `
+          <label class="field"><span>재학 · 신분 상태 <b class="req">*</b></span>
+            ${selectHTML("w-status", STATUS_OPTIONS, wiz.status, "선택해 주세요")}</label>
+          <label class="field"><span>학년 <em>(선택)</em></span>
+            ${selectHTML("w-grade", ["1", "2", "3", "4", "5", "6"], wiz.grade, "선택 안 함")}</label>`;
+      case 2:
+        return `
+          <label class="field"><span>거주 지역 <b class="req">*</b></span>
+            ${selectHTML("w-region", REGION_OPTIONS, wiz.region, "선택해 주세요")}</label>
+          <label class="field"><span>나이 <em>(선택)</em></span>
+            <input id="w-age" type="number" min="15" max="80" value="${wiz.age ?? ""}"></label>`;
+      case 3:
+        return `
+          <div class="field"><span>가구 상황 <em>(선택)</em></span>
+            ${chipGroup("household", HOUSEHOLD_CHIPS, wiz.household)}</div>
+          <label class="field"><span>가구원 수</span>
+            <input id="w-size" type="number" min="1" max="10" value="${wiz.size}"></label>
+          <label class="field"><span>월 가구 소득 <em>(원, 선택 · 정확하지 않아도 돼요)</em></span>
+            <input id="w-income" type="number" min="0" step="10000" value="${wiz.income ?? ""}"></label>`;
+      case 4:
+        return `
+          <div class="field"><span>취업 여부 <em>(선택)</em></span>
+            ${chipGroup("employed", EMP_CHIPS, wiz.employed)}</div>
+          <label class="field"><span>학점 <em>(4.5 만점, 선택)</em></span>
+            <input id="w-gpa" type="number" min="0" max="4.5" step="0.01" value="${wiz.gpa ?? ""}"></label>`;
+    }
+    return "";
+  }
+
+  function renderWizard() {
+    const last = STEP_TITLES.length - 1;
+    $("#wiz-title").textContent = STEP_TITLES[wiz.step];
+    const body = $("#wiz-body");
+    body.innerHTML = stepHTML(wiz.step);
+    body.classList.remove("step-in");
+    void body.offsetWidth; // 애니메이션 재시작
+    body.classList.add("step-in");
+    $("#wiz-bar").style.width = `${(wiz.step / last) * 100}%`;
+    $("#wiz-count").textContent = `${wiz.step + 1} / ${last + 1}`;
+    $("#wiz-prev").hidden = wiz.step === 0;
+    $("#wiz-next").textContent = wiz.step === last ? "결과 보기" : "다음";
+    updateLive();
+  }
+
+  // 현재 화면의 입력값을 wiz 상태에 반영
+  function readStepInputs() {
+    const v = (id) => {
+      const el = document.getElementById(id);
+      return el ? el.value : null;
+    };
+    if (v("w-status") !== null) wiz.status = v("w-status") || null;
+    if (v("w-grade") !== null) wiz.grade = v("w-grade") || null;
+    if (v("w-region") !== null) wiz.region = v("w-region") || null;
+    if (v("w-age") !== null) wiz.age = v("w-age");
+    if (v("w-size") !== null) wiz.size = v("w-size") || 1;
+    if (v("w-income") !== null) wiz.income = v("w-income");
+    if (v("w-gpa") !== null) wiz.gpa = v("w-gpa");
+  }
+
+  function updateLive() {
+    const pr = buildProfile(wiz);
+    const t = today();
+    const items = P.filter((p) => pr.cats.includes(p.category))
+      .map((p) => ({ p, r: E.evaluate(p, pr, t) }))
+      .filter((x) => x.r.phase !== "closed");
+    const match = items.filter((x) => x.r.verdict === "match").length;
+    const check = items.filter((x) => x.r.verdict === "check").length;
+    $("#live").textContent = `지금 조건 기준 · 가능성 높음 ${match}건 · 확인 필요 ${check}건`;
+  }
+
+  function renderReco() {
+    const pr = getProfile();
+    const wrap = $("#reco-wrap");
+    wrap.hidden = !pr;
+    if (!pr) return;
+    const t = today();
+    const items = E.rank(
+      P.filter((p) => pr.cats.includes(p.category)).map((p) => ({ p, r: E.evaluate(p, pr, t) }))
+    );
+    const match = items.filter((x) => x.r.verdict === "match" && x.r.phase !== "closed").length;
+    $("#reco-summary").textContent = `나에게 맞는 지원 ${match}건을 먼저 보여드려요`;
+    $("#reco-list").innerHTML = items.length
+      ? items.map((x, i) => cardHTML(x.p, x.r, i)).join("")
+      : emptyHTML("조건에 맞는 제도가 없어요", "관심 분야나 지역 조건을 넓혀 보세요.");
+  }
+
+  /* ---------- 카드 ---------- */
+  function cardHTML(p, r, i) {
+    const pr = getProfile();
+    const t = today();
+    const phase = E.getPhase(p, t);
+    const left = E.deadlineLeft(p, t);
+    const isFav = !!favs()[p.id];
+    const isAlert = alertIds().includes(p.id);
+    const canAlert = !!p.applyEnd && phase !== "closed";
+    const recent = p.updatedAt && E.dayDiff(p.updatedAt, t) <= 14;
+
+    const verdict = r && pr ? `<span class="badge ${VERDICT_CLASS[r.verdict]}">${esc(r.label)}</span>` : "";
+    let dday = "";
+    if (phase === "open") {
+      dday = `<span class="badge dday ${left <= 3 ? "pulse" : ""}">${left === 0 ? "오늘 마감" : `마감 D-${left}`}</span>`;
+    } else if (phase === "upcoming") {
+      dday = `<span class="badge">신청 시작 D-${E.dayDiff(t, p.applyStart)}</span>`;
+    }
+
+    const checks = r ? r.checks.map((c) => {
+      const cls = c.ok === true ? "ok" : c.ok === false ? "bad" : "warn";
+      const mark = c.ok === true ? "✓" : c.ok === false ? "✕" : "?";
+      return `<li class="${cls}"><span class="mark">${mark}</span>
+        <div>${esc(c.label)}<small>${esc(c.detail)}</small></div></li>`;
+    }).join("") : "";
+
+    const cardCls = r ? CARD_CLASS[r.verdict] : "";
+    return `
+      <article class="card ${cardCls} ${phase === "closed" ? "closed" : ""}" style="--i:${i}">
+        <div class="card-top">
+          <span class="org">${esc(p.provider)} · ${esc(p.org)}</span>
+          ${recent ? '<span class="badge new">최근 변경</span>' : ""}
+        </div>
+        <h3>${esc(p.name)}</h3>
+        <div class="badges">
+          ${verdict}
+          <span class="badge">${esc(p.category)}</span>
+          <span class="badge">${E.PHASE_LABEL[phase]}</span>
+          ${dday}
+          ${p.needsReview ? '<span class="badge warn">원문 확인 필요</span>' : ""}
+        </div>
+        <div class="amount">💰 ${esc(p.amount)}</div>
+        <div class="period">📅 ${esc(p.applyStart || "상시")} ~ ${esc(p.applyEnd || "상시")}${p.recurring ? " · 반복 모집" : ""}</div>
+        ${r && pr ? `<p class="reason">💡 ${esc(r.reason)}</p>` : ""}
+        <details>
+          <summary>자세히 보기</summary>
+          <div class="detail">
+            ${r ? `<h4>대상 조건</h4><ul class="checks">${checks}</ul>` : ""}
+            ${p.eligibilityText ? `<h4>원문 대상 요약</h4><p class="raw-text">${esc(p.eligibilityText)}</p>` : ""}
+            <h4>필요 서류</h4>
+            <ul class="docs">${p.docs.map((d) => `<li><b>${esc(d.name)}</b><small>${esc(d.how)}</small></li>`).join("")}</ul>
+            <h4>신청 경로</h4>
+            <p>접수처: ${esc(p.channel)}<br>심사: ${esc(p.reviewer)}</p>
+            <h4>실제 신청 순서</h4>
+            <ol class="steps">${p.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
+            <h4>자주 탈락하는 이유</h4>
+            <ul class="reject">${p.rejectReasons.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>
+            <p class="source">출처: ${esc(p.source || p.org)}${p.updatedAt ? ` · 공고 업데이트 ${esc(p.updatedAt)}` : ""}${p.url ? ` · <a href="${esc(p.url)}" target="_blank" rel="noopener">공고 원문</a>` : ""}</p>
+          </div>
+        </details>
+        <div class="card-foot">
+          <button type="button" class="btn small ${isFav ? "on" : ""}" data-fav="${esc(p.id)}">${isFav ? "★ 저장됨" : "☆ 즐겨찾기"}</button>
+          ${canAlert ? `<button type="button" class="btn small ${isAlert ? "on" : ""}" data-alert="${esc(p.id)}">${isAlert ? "🔔 알림 끄기" : "🔔 마감 알림"}</button>` : ""}
+          ${p.applyEnd ? `<button type="button" class="btn small" data-ics="${esc(p.id)}">📅 캘린더</button>` : ""}
+          ${p.url ? `<a class="btn small" href="${esc(p.url)}" target="_blank" rel="noopener">공식 페이지 ↗</a>` : ""}
+        </div>
+      </article>`;
+  }
+
+  /* ---------- 탐색 ---------- */
+  const exp = { q: "", cat: "all", prov: "all", fit: false };
+
+  function renderExplore() {
+    const pr = getProfile();
+    const t = today();
+    const q = exp.q.trim().toLowerCase();
+    let items = P.filter((p) =>
+      (exp.cat === "all" || p.category === exp.cat) &&
+      (exp.prov === "all" || p.provider === exp.prov) &&
+      (!q || (p.name + " " + p.org).toLowerCase().includes(q))
+    ).map((p) => ({ p, r: pr ? E.evaluate(p, pr, t) : null }));
+
+    if (pr && exp.fit) items = items.filter((x) => x.r.verdict !== "mismatch");
+    items = pr
+      ? E.rank(items)
+      : items.sort((a, b) => (a.p.applyEnd || "9999").localeCompare(b.p.applyEnd || "9999"));
+
+    $("#ex-count").textContent = `${items.length}건`;
+    $("#ex-list").innerHTML = items.length
+      ? items.map((x, i) => cardHTML(x.p, x.r, i)).join("")
+      : emptyHTML("결과가 없어요", "조건을 조금 넓혀 보세요.",
+        '<button type="button" class="btn small" data-reset>필터 초기화</button>');
+  }
+
+  /* ---------- 내 지원 (즐겨찾기 · 서류 · 진행) ---------- */
+  const cmp = new Set();
+
+  function renderMine() {
+    const f = favs();
+    const ids = Object.keys(f).filter((id) => findProgram(id));
+    const list = $("#mine-list");
+    if (!ids.length) {
+      list.innerHTML = emptyHTML(
+        "아직 저장한 지원이 없어요",
+        "카드의 ☆ 즐겨찾기를 누르면 여기서 서류 준비와 진행 상황을 관리할 수 있어요."
+      );
+      $("#compare").hidden = true;
+      return;
+    }
+    const c = checksStore();
+    list.innerHTML = ids.map((id, i) => {
+      const p = findProgram(id);
+      const fav = f[id];
+      const checked = c[id] || p.docs.map(() => false);
+      const done = checked.filter(Boolean).length;
+      const pct = E.progress(done, p.docs.length);
+      const changed = E.changedSince(fav, p);
+      return `
+        <article class="track ${changed ? "changed" : ""}" style="--i:${i}">
+          <div class="track-head">
+            <div>
+              <span class="org">${esc(p.provider)} · ${esc(p.org)}</span>
+              <h3>${esc(p.name)}</h3>
+            </div>
+            <div class="track-actions">
+              <label class="cmp"><input type="checkbox" data-cmp="${esc(id)}" ${cmp.has(id) ? "checked" : ""}> 비교</label>
+              <button type="button" class="btn small" data-remove="${esc(id)}">삭제</button>
+            </div>
+          </div>
+          ${changed ? `<div class="change-note">🔄 공고 정보가 ${esc(p.updatedAt)}에 바뀌었어요. 조건을 다시 확인하세요.
+            <button type="button" class="btn small" data-ack="${esc(id)}">확인함</button></div>` : ""}
+          <label class="stage-row">진행 단계
+            <select data-stage="${esc(id)}">
+              ${E.STAGES.map((s) => `<option ${s === fav.stage ? "selected" : ""}>${esc(s)}</option>`).join("")}
+            </select>
+          </label>
+          <div class="progress"><div class="bar" style="width:${pct}%"></div><span>서류 준비 ${pct}%</span></div>
+          <ul class="doc-list">
+            ${p.docs.map((d, k) => `
+              <li>
+                <label class="doc">
+                  <input type="checkbox" data-doc="${esc(id)}" data-idx="${k}" ${checked[k] ? "checked" : ""}>
+                  <span class="tick"></span>
+                  <span><b>${esc(d.name)}</b><small>${esc(d.how)}</small></span>
+                </label>
+              </li>`).join("")}
+          </ul>
+          <div class="deadline-note">${p.applyEnd ? `마감 ${esc(p.applyEnd)}` : "상시 모집"}</div>
+        </article>`;
+    }).join("");
+    renderCompare(ids);
+  }
+
+  function renderCompare(ids) {
+    const box = $("#compare");
+    const sel = ids.filter((id) => cmp.has(id)).slice(0, 3).map(findProgram);
+    if (sel.length < 2) {
+      box.hidden = true;
+      box.innerHTML = "";
+      return;
+    }
+    const row = (label, fn) =>
+      `<tr><th>${label}</th>${sel.map((p) => `<td>${fn(p)}</td>`).join("")}</tr>`;
+    box.hidden = false;
+    box.innerHTML = `
+      <h3>지원사업 비교 <small>(최대 3개)</small></h3>
+      <div class="table-wrap"><table class="compare">
+        <thead><tr><th></th>${sel.map((p) => `<th>${esc(p.name)}</th>`).join("")}</tr></thead>
+        <tbody>
+          ${row("구분", (p) => esc(p.provider))}
+          ${row("지원 금액", (p) => esc(p.amount))}
+          ${row("신청 기간", (p) => `${esc(p.applyStart || "상시")} ~ ${esc(p.applyEnd || "상시")}`)}
+          ${row("필요 서류", (p) => p.docs.map((d) => esc(d.name)).join(", "))}
+          ${row("접수처", (p) => esc(p.channel))}
+          ${row("자주 탈락하는 이유", (p) => p.rejectReasons.map(esc).join(", "))}
+        </tbody>
+      </table></div>`;
+  }
+
+  /* ---------- 일정 (캘린더) ---------- */
+  const cal = { y: new Date().getFullYear(), m: new Date().getMonth(), sel: null };
+
+  function renderCalendar() {
+    const first = new Date(cal.y, cal.m, 1);
+    const days = new Date(cal.y, cal.m + 1, 0).getDate();
+    const t = today();
+    const favMap = favs();
+    $("#cal-title").textContent = `${cal.y}년 ${cal.m + 1}월`;
+
+    const byDay = {};
+    P.forEach((p) => {
+      if (!p.applyEnd) return;
+      (byDay[p.applyEnd] = byDay[p.applyEnd] || []).push(p);
+    });
+
+    let html = ["일", "월", "화", "수", "목", "금", "토"].map((d) => `<div class="dow">${d}</div>`).join("");
+    for (let i = 0; i < first.getDay(); i++) html += '<div class="day blank"></div>';
+    for (let d = 1; d <= days; d++) {
+      const key = `${cal.y}-${pad(cal.m + 1)}-${pad(d)}`;
+      const list = byDay[key] || [];
+      const hasFav = list.some((p) => favMap[p.id]);
+      html += `<button type="button" class="day ${key === t ? "today" : ""} ${list.length ? "has" : ""} ${cal.sel === key ? "sel" : ""}" data-day="${key}">
+        <span>${d}</span>
+        ${list.length ? `<i class="dot ${hasFav ? "fav" : ""}">${list.length}</i>` : ""}
+      </button>`;
+    }
+    $("#cal-grid").innerHTML = html;
+
+    const monthPrefix = `${cal.y}-${pad(cal.m + 1)}`;
+    const items = P.filter((p) => p.applyEnd && p.applyEnd.startsWith(monthPrefix))
+      .filter((p) => !cal.sel || p.applyEnd === cal.sel)
+      .sort((a, b) => a.applyEnd.localeCompare(b.applyEnd));
+
+    $("#cal-caption").textContent = cal.sel
+      ? `${cal.sel} 마감 제도 ${items.length}건`
+      : `${cal.m + 1}월 마감 제도 ${items.length}건 (날짜를 누르면 하루만 볼 수 있어요)`;
+
+    $("#cal-list").innerHTML = items.length
+      ? items.map((p) => {
+        const left = E.dayDiff(t, p.applyEnd);
+        const label = left < 0 ? "마감됨" : dl(left);
+        return `<li class="cal-item ${favMap[p.id] ? "fav" : ""}">
+          <span class="dd ${left >= 0 && left <= 3 ? "urgent" : ""}">${label}</span>
+          <div class="cal-info"><b>${esc(p.name)}</b><small>${esc(p.org)} · ${esc(p.applyEnd)}</small></div>
+          ${left >= 0 ? `<button type="button" class="btn small" data-alert="${esc(p.id)}">${alertIds().includes(p.id) ? "🔔 끄기" : "🔔 알림"}</button>` : ""}
+          <button type="button" class="btn small" data-ics="${esc(p.id)}">📅</button>
+        </li>`;
+      }).join("")
+      : `<li class="cal-empty">마감 일정이 없어요.</li>`;
+  }
+
+  /* ---------- 알림 · 배너 ---------- */
+  function renderAlerts() {
+    const t = today();
+    const pr = getProfile();
+    const items = [];
+
+    alertIds().forEach((id) => {
+      const p = findProgram(id);
+      if (!p) return;
+      const l = E.deadlineLeft(p, t);
+      if (l != null && l >= 0 && l <= 7) {
+        items.push({ urgent: l <= 1, icon: "⏰", text: `${dl(l)} 마감: ${p.name}`, sub: `마감일 ${p.applyEnd} · ${p.org}` });
+        notifyOnce(p, l);
+      }
+    });
+
+    if (pr) {
+      P.filter((p) => pr.cats.includes(p.category) && E.isOpening(p, t)).forEach((p) => {
+        items.push({ urgent: false, icon: "🆕", text: `신규 모집 시작: ${p.name}`, sub: `신청 시작일 ${p.applyStart}` });
+      });
+    }
+
+    const favMap = favs();
+    Object.keys(favMap).forEach((id) => {
+      const p = findProgram(id);
+      if (p && E.changedSince(favMap[id], p)) {
+        items.push({ urgent: false, icon: "🔄", text: `정보 변경: ${p.name}`, sub: "저장한 제도의 공고가 바뀌었어요" });
+      }
+    });
+
+    const box = $("#alert-area");
+    box.hidden = !items.length;
+    box.innerHTML = items.map((a) => `
+      <div class="alert ${a.urgent ? "urgent" : ""}">
+        <span class="icon">${a.icon}</span>
+        <div>${esc(a.text)}<small>${esc(a.sub)}</small></div>
+      </div>`).join("");
+  }
+
+  function notifyOnce(p, l) {
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    const notified = load(K.notified, {});
+    const key = `${p.id}:${l}:${today()}`;
+    if (notified[key]) return;
+    new Notification("지원 마감 알림", { body: `${p.name} · ${dl(l)} 마감` });
+    notified[key] = true;
+    store(K.notified, notified);
+  }
+
+  /* ---------- 액션 ---------- */
+  function renderAll() {
+    renderAlerts();
+    renderReco();
+    renderExplore();
+    renderMine();
+    renderCalendar();
+  }
+
+  function toggleFav(id) {
+    const f = favs();
+    if (f[id]) {
+      delete f[id];
+      toast("즐겨찾기에서 뺐어요");
+    } else {
+      const p = findProgram(id);
+      f[id] = { stage: "관심등록", addedAt: today(), seenUpdatedAt: p.updatedAt };
+      toast("★ 저장했어요. '내 지원'에서 진행 상황을 관리하세요");
+    }
+    store(K.fav, f);
+    renderAll();
+    const btn = document.querySelector(`[data-fav="${id}"]`);
+    if (btn && f[id]) btn.classList.add("pop");
+  }
+
+  function removeFav(id) {
+    const f = favs();
+    delete f[id];
+    store(K.fav, f);
+    cmp.delete(id);
+    toast("목록에서 삭제했어요");
+    renderAll();
+  }
+
+  function setStage(id, stage) {
+    const f = favs();
+    if (!f[id]) return;
+    f[id].stage = stage;
+    store(K.fav, f);
+    toast(`진행 단계: ${stage}`);
+    renderMine();
+  }
+
+  function ackChange(id) {
+    const f = favs();
+    if (!f[id]) return;
+    f[id].seenUpdatedAt = findProgram(id).updatedAt;
+    store(K.fav, f);
+    renderAll();
+  }
+
+  function toggleDoc(id, idx, checked) {
+    const c = checksStore();
+    const p = findProgram(id);
+    c[id] = c[id] || p.docs.map(() => false);
+    c[id][idx] = checked;
+    store(K.check, c);
+    if (c[id].every(Boolean)) toast("🎉 모든 서류를 준비했어요!");
+    renderMine();
+  }
+
+  function toggleCompare(id, checked) {
+    if (checked) {
+      if (cmp.size >= 3) {
+        toast("비교는 최대 3개까지 가능해요");
+        renderMine();
+        return;
+      }
+      cmp.add(id);
+    } else {
+      cmp.delete(id);
+    }
+    renderMine();
+  }
+
+  function toggleAlert(id) {
+    const a = alertIds();
+    const i = a.indexOf(id);
+    if (i >= 0) {
+      a.splice(i, 1);
+      toast("마감 알림을 껐어요");
+    } else {
+      a.push(id);
+      toast("마감 7·3·1일 전과 당일에 알려드릴게요");
+      if ("Notification" in window && Notification.permission === "default") {
+        Notification.requestPermission();
+      }
+    }
+    store(K.alerts, a);
+    renderAll();
+  }
+
+  function downloadIcs(id) {
+    const p = findProgram(id);
+    if (!p || !p.applyEnd) return;
+    const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+    const day = p.applyEnd.replace(/-/g, "");
+    const next = E.addDays(p.applyEnd, 1).replace(/-/g, "");
+    const lines = [
+      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SupportFinder//KO",
+      "BEGIN:VEVENT",
+      `UID:${p.id}-${day}@support-finder`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART;VALUE=DATE:${day}`,
+      `DTEND;VALUE=DATE:${next}`,
+      `SUMMARY:[마감] ${p.name}`,
+      `DESCRIPTION:${p.url}`,
+      "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:마감 3일 전 알림", "TRIGGER:-P3D", "END:VALARM",
+      "END:VEVENT", "END:VCALENDAR"
+    ];
+    const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${p.id}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast("캘린더 파일을 저장했어요");
+  }
+
+  /* ---------- 도움말 ---------- */
+  function answerHelp(kind) {
+    const pr = getProfile();
+    const t = today();
+    const out = $("#help-answer");
+    if (kind === "next") {
+      const r = E.answerNextSteps(pr, P, t);
+      out.innerHTML = `<p>${esc(r.text)}</p>${r.steps.length
+        ? `<ol class="steps">${r.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}`;
+    } else if (kind === "income") {
+      const r = E.answerIncome(pr, P);
+      out.innerHTML = `<p>${esc(r.text)}</p>${r.rows.length
+        ? `<ul class="income-rows">${r.rows.map((x) => `
+            <li class="${x.ok ? "ok" : "bad"}"><span class="mark">${x.ok ? "✓" : "✕"}</span>
+            <div><b>${esc(x.name)}</b><small>${esc(x.detail)}</small></div></li>`).join("")}</ul>` : ""}`;
+    } else if (kind === "leave") {
+      const r = E.answerLeave(P);
+      out.innerHTML = `<p>${esc(r.text)}</p>
+        <details><summary>휴학생도 가능한 제도 보기</summary><ul>${r.withLeave.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></details>
+        <details><summary>재학생만 가능한 제도 보기</summary><ul>${r.studentOnly.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></details>`;
+    }
+    // 탐색 카드의 자세히 보기와 같은 .detail 블록 규칙을 쓰도록 한 번 감쌈
+    out.innerHTML = `<div class="detail">${out.innerHTML}</div>`;
+  }
+
+  /* ---------- 설문 ---------- */
+  function renderSurvey() {
+    const counts = load(K.survey, {});
+    $("#survey-counts").innerHTML = Object.keys(SURVEY_LABEL)
+      .map((k) => `<li>${SURVEY_LABEL[k]} <strong>${counts[k] || 0}</strong></li>`).join("");
+  }
+
+  /* ---------- AI 맞춤 상담 ---------- */
+  const AI = { memos: [], busy: false };
+  const MEMO_MAX_COUNT = 10;
+  const MEMO_MAX_CHARS = 2000;
+
+  const memoChars = () => AI.memos.join("").length;
+
+  function renderMemos() {
+    $("#memo-list").innerHTML = AI.memos.map((m, i) => `
+      <li class="memo-item">
+        <span>${esc(m)}</span>
+        <button type="button" class="memo-x" data-memo-del="${i}" aria-label="메모 삭제">✕</button>
+      </li>`).join("");
+    $("#memo-count").textContent = `메모 ${AI.memos.length}/${MEMO_MAX_COUNT}개 · ${memoChars()}/${MEMO_MAX_CHARS}자`;
+  }
+
+  function addMemo() {
+    const text = $("#memo-input").value.trim();
+    if (!text) return toast("내용을 입력해 주세요");
+    if (AI.memos.length >= MEMO_MAX_COUNT) return toast(`메모는 최대 ${MEMO_MAX_COUNT}개까지예요`);
+    if (memoChars() + text.length > MEMO_MAX_CHARS) return toast("메모 전체 분량이 너무 길어요");
+    AI.memos.push(text);
+    store(K.memos, AI.memos);
+    $("#memo-input").value = "";
+    renderMemos();
+    toast("메모를 추가했어요");
+  }
+
+  function setBusy(on) {
+    const btn = $("#ai-run");
+    btn.disabled = on;
+    btn.textContent = on ? "분석 중…" : "AI에게 진단 받기";
+  }
+
+  const skeletonHTML = () => `
+    <div class="skeleton">
+      <span></span><span></span><span class="short"></span>
+    </div>`;
+
+  function errorMessage(code) {
+    if (code === "no_key") return "서버의 팩트챗 설정이 완료되지 않았습니다. 아래는 규칙 기반 안내입니다.";
+    if (code === "rate_limited") return "요청이 많아요. 잠시 후 다시 시도해 주세요. 지금은 규칙 기반 안내를 보여드려요.";
+    if (code === "model_error") return "AI 응답을 받지 못했어요. 규칙 기반 안내를 보여드려요.";
+    return "AI 상담을 사용할 수 없어요. 규칙 기반 안내를 보여드려요.";
+  }
+
+  // AI를 쓸 수 없을 때: 브라우저에서 같은 엔진으로 만든 안내
+  function renderFallback(pr, message) {
+    const out = $("#ai-result");
+    const t = today();
+    const steps = E.answerNextSteps(pr, P, t);
+    const top = E.rank(
+      P.filter((p) => pr.cats.includes(p.category)).map((p) => ({ p, r: E.evaluate(p, pr, t) }))
+    ).filter((x) => x.r.phase !== "closed" && x.r.verdict !== "mismatch").slice(0, 3);
+
+    out.hidden = false;
+    out.innerHTML = `
+      <div class="ai-card fallback">
+        <p class="ai-note">${esc(message)}</p>
+        <h3>규칙 기반 안내</h3>
+        <p>${esc(steps.text)}</p>
+        ${steps.steps.length ? `<ol class="steps">${steps.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}
+        ${top.length ? `<h4>우선 볼 제도</h4><ul class="plain">${top.map((x) =>
+          `<li><b>${esc(x.p.name)}</b> · ${esc(x.r.label)}</li>`).join("")}</ul>` : ""}
+      </div>`;
+  }
+
+  function renderAi(data) {
+    const out = $("#ai-result");
+    const byId = new Map((data.candidates || []).map((c) => [c.id, c]));
+    const a = data.advice;
+    const nameOf = (id) => (byId.get(id) ? byId.get(id).name : "제도");
+    const linkOf = (id) => {
+      const c = byId.get(id);
+      return c && c.url ? `<a class="ai-link" href="${esc(c.url)}" target="_blank" rel="noopener">공고 원문 ↗</a>` : "";
+    };
+    const when = new Date(data.generatedAt).toLocaleString("ko-KR");
+
+    out.hidden = false;
+    out.innerHTML = `
+      <div class="ai-card">
+        <div class="ai-head">
+          <span class="ai-badge">AI 진단</span>
+          <span class="muted">${esc(data.model)} · ${esc(when)}</span>
+        </div>
+        <p class="ai-summary">${esc(a.summary)}</p>
+
+        <h4>우선순위</h4>
+        ${a.priority.length ? `<ol class="ai-priority">${a.priority.map((x, i) => `
+          <li style="--i:${i}">
+            <b>${esc(nameOf(x.programId))}</b>
+            <p>${esc(x.reason)}</p>
+            <p class="next">👉 ${esc(x.nextAction)}</p>
+            ${linkOf(x.programId)}
+          </li>`).join("")}</ol>` : `<p class="muted">추천할 제도가 없어요.</p>`}
+
+        ${a.urgentDeadlines.length ? `<h4>마감 임박</h4><ul class="plain urgent-list">${a.urgentDeadlines.map((x) =>
+          `<li><b>${esc(nameOf(x.programId))}</b> — ${esc(x.message)}</li>`).join("")}</ul>` : ""}
+
+        ${a.missingInfo.length ? `<h4>더 알려주면 좋은 정보</h4><ul class="plain">${a.missingInfo.map((s) =>
+          `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
+
+        ${a.cautions.length ? `<h4>주의</h4><ul class="plain caution">${a.cautions.map((s) =>
+          `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
+
+        <p class="disclaimer">${esc(data.disclaimer)}</p>
+      </div>`;
+  }
+
+  async function runAi() {
+    const raw = load(K.profile, null);
+    const typed = $("#memo-input").value.trim();
+    if (!raw?.saved && !typed && !AI.memos.length) return toast("상황을 입력하거나 맞춤 진단을 완료해 주세요");
+    if (AI.busy) return;
+
+    const pr = buildProfile(raw?.saved ? raw : {});
+    const body = {
+      profile: {
+        need: raw?.saved ? raw.need : null, status: pr.status, grade: pr.grade, region: pr.region, age: pr.age,
+        household: pr.household, size: pr.size, income: pr.income, gpa: pr.gpa, employed: pr.employed
+      },
+      memos: [...AI.memos, typed].filter(Boolean)
+    };
+
+    AI.busy = true;
+    setBusy(true);
+    $("#ai-result").hidden = false;
+    $("#ai-result").innerHTML = skeletonHTML();
+    try {
+      const res = await fetch("/api/advise", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) renderAi(data);
+      else renderFallback(pr, errorMessage(data.error));
+    } catch (e) {
+      renderFallback(pr, "AI 서버에 연결하지 못했어요. 터미널에서 npm start로 서버를 실행해 주세요. 지금은 규칙 기반 안내를 보여드려요.");
+    } finally {
+      AI.busy = false;
+      setBusy(false);
+    }
+  }
+
+  async function checkAiStatus() {
+    const line = $("#ai-status");
+    if (location.protocol === "file:") {
+      line.textContent = "로컬 미리보기 · AI 서버 미연결 (규칙 기반 안내)";
+      return;
+    }
+    try {
+      const res = await fetch("/api/status");
+      const s = await res.json();
+      line.textContent = s.aiEnabled
+        ? `AI 서버 설정됨 · ${s.model}`
+        : "서버는 실행 중이지만 AI 키가 없어요. 규칙 기반 안내만 제공됩니다.";
+      line.classList.toggle("ok", !!s.aiEnabled);
+    } catch {
+      line.textContent = "AI 서버가 꺼져 있어요(파일을 직접 열었거나 서버 미실행). 규칙 기반 안내만 제공됩니다.";
+    }
+  }
+
+  function initAi() {
+    AI.memos = load(K.memos, []);
+    renderMemos();
+    $("#memo-add").addEventListener("click", addMemo);
+    $("#memo-input").addEventListener("input", (e) => {
+      const n = e.target.value.length;
+      e.target.classList.toggle("over", n > 500);
+    });
+    $("#memo-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) addMemo();
+    });
+    $("#memo-list").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-memo-del]");
+      if (!btn) return;
+      AI.memos.splice(Number(btn.dataset.memoDel), 1);
+      store(K.memos, AI.memos);
+      renderMemos();
+    });
+    $("#ai-run").addEventListener("click", runAi);
+    checkAiStatus();
+  }
+
+  /* ---------- 초기화 ---------- */
+  function init() {
+    // 셀렉트 채우기
+    $("#ex-cat").innerHTML = `<option value="all">전체 분야</option>` +
+      E.ALL_CATS.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+    $("#ex-prov").innerHTML = `<option value="all">전체 기관</option>` +
+      PROVIDERS.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+
+    // 저장된 진단 복원
+    const saved = load(K.profile, null);
+    if (saved) Object.assign(wiz, saved);
+
+    renderWizard();
+    if (saved && saved.saved) renderReco();
+
+    // 진단 마법사
+    const body = $("#wiz-body");
+    const onField = (e) => {
+      if (e.target.matches('input[type="radio"]')) wiz[e.target.name] = e.target.value;
+      else readStepInputs();
+      updateLive();
+    };
+    body.addEventListener("input", onField);
+    body.addEventListener("change", onField);
+
+    $("#wiz-prev").addEventListener("click", () => {
+      readStepInputs();
+      wiz.step = Math.max(0, wiz.step - 1);
+      renderWizard();
+    });
+
+    $("#wiz-next").addEventListener("click", () => {
+      readStepInputs();
+      if (wiz.step === 0 && !wiz.need) return toast("필요한 지원을 선택해 주세요");
+      if (wiz.step === 1 && !wiz.status) return toast("재학 상태를 선택해 주세요");
+      if (wiz.step === 2 && !wiz.region) return toast("거주 지역을 선택해 주세요");
+      if (wiz.step < STEP_TITLES.length - 1) {
+        wiz.step++;
+        return renderWizard();
+      }
+      store(K.profile, { ...wiz, saved: true });
+      renderAll();
+      $("#reco-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
+      toast("맞춤 결과를 만들었어요");
+    });
+
+    $("#restart").addEventListener("click", () => {
+      wiz.step = 0;
+      renderWizard();
+      $("#diagnose").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
+    // 탐색 필터
+    $("#ex-q").addEventListener("input", (e) => { exp.q = e.target.value; renderExplore(); });
+    $("#ex-cat").addEventListener("change", (e) => { exp.cat = e.target.value; renderExplore(); });
+    $("#ex-prov").addEventListener("change", (e) => { exp.prov = e.target.value; renderExplore(); });
+    $("#ex-fit").addEventListener("change", (e) => { exp.fit = e.target.checked; renderExplore(); });
+
+    // 캘린더 이동
+    $("#cal-prev").addEventListener("click", () => {
+      cal.m--; if (cal.m < 0) { cal.m = 11; cal.y--; }
+      cal.sel = null; renderCalendar();
+    });
+    $("#cal-next").addEventListener("click", () => {
+      cal.m++; if (cal.m > 11) { cal.m = 0; cal.y++; }
+      cal.sel = null; renderCalendar();
+    });
+
+    // 도움말 질문
+    $$("[data-help]").forEach((b) => b.addEventListener("click", () => {
+      $$("[data-help]").forEach((x) => x.classList.toggle("on", x === b));
+      answerHelp(b.dataset.help);
+    }));
+
+    // 설문
+    $$("[data-survey]").forEach((b) => b.addEventListener("click", () => {
+      const counts = load(K.survey, {});
+      const k = b.dataset.survey;
+      counts[k] = (counts[k] || 0) + 1;
+      store(K.survey, counts);
+      renderSurvey();
+      toast("응답해 주셔서 감사합니다");
+    }));
+
+    // 공통 클릭 위임
+    document.addEventListener("click", (e) => {
+      const t = e.target;
+      const hit = (sel) => t.closest(sel);
+      let el;
+      if ((el = hit("[data-fav]"))) return toggleFav(el.dataset.fav);
+      if ((el = hit("[data-alert]"))) return toggleAlert(el.dataset.alert);
+      if ((el = hit("[data-ics]"))) return downloadIcs(el.dataset.ics);
+      if ((el = hit("[data-remove]"))) return removeFav(el.dataset.remove);
+      if ((el = hit("[data-ack]"))) return ackChange(el.dataset.ack);
+      if ((el = hit("[data-day]"))) {
+        cal.sel = cal.sel === el.dataset.day ? null : el.dataset.day;
+        return renderCalendar();
+      }
+      if ((el = hit("[data-reset]"))) {
+        exp.q = ""; exp.cat = "all"; exp.prov = "all"; exp.fit = false;
+        $("#ex-q").value = ""; $("#ex-cat").value = "all"; $("#ex-prov").value = "all"; $("#ex-fit").checked = false;
+        return renderExplore();
+      }
+    });
+
+    document.addEventListener("change", (e) => {
+      const t = e.target;
+      if (t.matches("[data-stage]")) return setStage(t.dataset.stage, t.value);
+      if (t.matches("[data-doc]")) return toggleDoc(t.dataset.doc, Number(t.dataset.idx), t.checked);
+      if (t.matches("[data-cmp]")) return toggleCompare(t.dataset.cmp, t.checked);
+    });
+
+    renderSurvey();
+    renderAll();
+    initAi();
+  }
+
+  document.addEventListener("DOMContentLoaded", init);
+})();
