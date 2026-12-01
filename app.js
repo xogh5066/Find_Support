@@ -852,6 +852,8 @@
     // 저장된 진단 복원
     const saved = load(K.profile, null);
     if (saved) Object.assign(wiz, saved);
+    // Keep previous answers, but always open at the first question.
+    wiz.step = 0;
 
     renderWizard();
     if (saved && saved.saved) renderReco();
@@ -881,7 +883,8 @@
         wiz.step++;
         return renderWizard();
       }
-      store(K.profile, { ...wiz, saved: true });
+      const { step: _step, ...answers } = wiz;
+      store(K.profile, { ...answers, saved: true });
       renderAll();
       $("#reco-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
       toast("맞춤 결과를 만들었어요");
