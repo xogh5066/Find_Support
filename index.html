@@ -9,11 +9,21 @@
 <body>
   <header class="hero">
     <div class="hero-inner">
-      <span class="eyebrow">Support Finder</span>
-      <h1>받을 수 있는 지원을 찾고,<br>마감을 놓치지 마세요</h1>
+      <div class="hero-art" aria-hidden="true">
+        <div class="hero-console">
+          <div class="console-top"><span class="console-symbol">S</span><span>Support Finder</span></div>
+          <div class="console-label">지원 준비 가이드</div>
+          <div class="console-title">찾고, 확인하고,<br>준비하세요.</div>
+          <div class="console-row"><span>01</span> 내 조건과 공고 비교</div>
+          <div class="console-row"><span>02</span> 마감 일정 확인</div>
+          <div class="console-row"><span>03</span> 제출 서류 준비</div>
+        </div>
+      </div>
+      <span class="eyebrow"><span class="brand-mark" aria-hidden="true">S</span> Support Finder</span>
+      <h1>나에게 맞는 지원,<br><span>놓치지 않도록.</span></h1>
       <p class="hero-sub">장학금·주거·긴급지원을 내 조건으로 걸러서 보여주고, 서류 준비부터 마감 알림까지 한 번에 관리합니다.</p>
       <a class="btn primary big" href="#diagnose">내가 받을 수 있는 지원 찾기 →</a>
-      <p class="notice">기능 확인용 샘플 데이터입니다. 실제 신청 전 공식 기관 페이지에서 반드시 확인하세요.</p>
+      <p class="notice">시연용 가상 공고 · 실제 신청은 공식 기관에서 확인하세요.</p>
     </div>
   </header>
 
@@ -27,13 +37,14 @@
     </div>
   </nav>
 
-  <main class="container">
+  <main class="sf-workspace">
+  <div class="container">
     <section id="alert-area" class="alerts" hidden></section>
 
     <!-- 1. 맞춤 진단 -->
     <section id="diagnose" class="panel">
       <div class="panel-head">
-        <span class="step">1</span>
+        <span class="step">01</span>
         <div>
           <h2>맞춤 자격 진단</h2>
           <p class="muted">질문에 답하면 조건에 맞는 지원을 가능성 순으로 보여드려요. 입력값은 이 브라우저에만 저장됩니다.</p>
@@ -114,23 +125,7 @@
     </section>
 
     <!-- 3. 마감 일정 -->
-    <section id="calendar" class="panel">
-      <div class="panel-head">
-        <span class="step">3</span>
-        <div class="grow">
-          <h2>마감 일정</h2>
-          <p class="muted">마감 7일 · 3일 · 1일 전과 당일에 알림을 받을 수 있어요.</p>
-        </div>
-      </div>
-      <div class="cal-nav">
-        <button type="button" id="cal-prev" class="btn small" aria-label="이전 달">‹</button>
-        <strong id="cal-title"></strong>
-        <button type="button" id="cal-next" class="btn small" aria-label="다음 달">›</button>
-      </div>
-      <div id="cal-grid" class="cal-grid"></div>
-      <p id="cal-caption" class="muted count-line"></p>
-      <ul id="cal-list" class="cal-list"></ul>
-    </section>
+
 
     <!-- 4. 내 지원 -->
     <section id="mine" class="panel">
@@ -143,6 +138,7 @@
       </div>
       <div id="mine-list" class="tracks"></div>
       <div id="compare" class="compare-box" hidden></div>
+      <div class="sf-compare-action"><button type="button" class="btn primary" id="sf-compare-open" aria-haspopup="dialog">지원사업 비교</button><p id="sf-compare-hint" aria-live="polite">저장한 공고에서 2~3개를 선택해 주세요.</p></div>
     </section>
 
     <!-- 5. 도움말 -->
@@ -181,6 +177,26 @@
       </div>
       <ul id="survey-counts" class="counts"></ul>
     </section>
+  </div>
+  <aside class="sf-calendar-rail" aria-label="마감 일정 바로 보기">
+    <section id="calendar" class="panel">
+      <div class="panel-head">
+        <span class="step">3</span>
+        <div class="grow">
+          <h2>마감 일정</h2>
+          <p class="muted">마감 7일 · 3일 · 1일 전과 당일에 알림을 받을 수 있어요.</p>
+        </div>
+      </div>
+      <div class="cal-nav">
+        <button type="button" id="cal-prev" class="btn small" aria-label="이전 달">‹</button>
+        <strong id="cal-title"></strong>
+        <button type="button" id="cal-next" class="btn small" aria-label="다음 달">›</button>
+      </div>
+      <div id="cal-grid" class="cal-grid"></div>
+      <p id="cal-caption" class="muted count-line"></p>
+      <ul id="cal-list" class="cal-list"></ul>
+    </section>
+  </aside>
   </main>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -191,5 +207,107 @@
   <script src="data/programs.js"></script>
   <script src="app.js"></script>
 
+<script>
+(() => {
+ const art = document.querySelector('.hero-art');
+ if (!art) return;
+ const motion = matchMedia('(min-width:850px) and (prefers-reduced-motion:no-preference)');
+ const position = () => Math.max(0, window.scrollY);
+ let anchor = position(), pending = false;
+ function update() {
+   pending = false;
+   const y = position();
+   if (!motion.matches || y < 8) {
+     art.classList.remove('is-scrolled-away');
+     anchor = y;
+     return;
+   }
+   const movement = y - anchor;
+   if (Math.abs(movement) < 12) return;
+   art.classList.toggle('is-scrolled-away', movement > 0);
+   anchor = y;
+ }
+ addEventListener('scroll', () => { if (!pending) { pending = true; requestAnimationFrame(update); } }, {passive:true});
+ motion.addEventListener?.('change', () => { anchor = position(); art.classList.remove('is-scrolled-away'); });
+})();
+</script>
+<script>
+(() => {
+ const bar=document.querySelector('.tabbar'), hero=document.querySelector('.hero');
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+ let frame=0;
+ function paint(){
+   frame=0;
+   const y=Math.max(0,scrollY), max=document.documentElement.scrollHeight-innerHeight;
+   bar.style.setProperty('--read',max>0?Math.min(1,y/max):0);
+   if(!reduce.matches && y<hero.offsetHeight+100) hero.style.setProperty('--depth',Math.min(60,y*.16)+'px');
+ }
+ function schedule(){if(!frame)frame=requestAnimationFrame(paint);}
+ addEventListener('scroll',schedule,{passive:true});addEventListener('resize',schedule,{passive:true});
+ if('ResizeObserver' in window)new ResizeObserver(schedule).observe(document.body);
+ if('IntersectionObserver' in window){
+   const observer=new IntersectionObserver(entries=>{for(const e of entries){if(!e.isIntersecting)continue;observer.unobserve(e.target);if(!reduce.matches)e.target.classList.add('sf-reveal');}},{threshold:0,rootMargin:'0px 0px -36px 0px'});
+   for(const section of document.querySelectorAll('#explore,#calendar,#mine,#help'))observer.observe(section);
+ }
+ schedule();
+})();
+</script>
+<dialog id="sf-program-dialog" aria-labelledby="sf-program-title">
+  <div class="sf-dialog-head"><div><p>시연용 지원사업 · 상세 안내</p><h2 id="sf-program-title"></h2></div><button type="button" class="btn small" id="sf-program-close" autofocus>닫기</button></div>
+  <div id="sf-program-body"></div>
+</dialog>
+<script>
+(() => {
+ const modal=document.getElementById('sf-program-dialog');
+ if(typeof modal.showModal!=='function') return;
+ const body=document.getElementById('sf-program-body'), title=document.getElementById('sf-program-title');
+ let opener=null;
+ document.addEventListener('click',e=>{
+   const summary=e.target.closest('summary');
+   if(!summary || summary.textContent.trim()!=='자세히 보기') return;
+   const card=summary.closest('article.card');
+   if(!card || !card.closest('#reco-wrap,#explore')) return;
+   const detail=summary.parentElement.querySelector(':scope > .detail');
+   if(!detail) return;
+   e.preventDefault();opener=summary;
+   title.textContent=card.querySelector('h3')?.textContent.trim() || '지원사업 상세';
+   body.replaceChildren();
+   const meta=document.createElement('div');meta.className='sf-dialog-meta';
+   for(const node of card.querySelectorAll(':scope > .amount,:scope > .period,:scope > .reason'))meta.append(node.cloneNode(true));
+   if(meta.childElementCount)body.append(meta);
+   body.append(detail.cloneNode(true));
+   modal.showModal();body.scrollTop=0;
+ });
+ document.getElementById('sf-program-close').addEventListener('click',()=>modal.close());
+ modal.addEventListener('click',e=>{if(e.target!==modal)return;const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close();});
+ modal.addEventListener('close',()=>{body.replaceChildren();if(opener?.isConnected)opener.focus({preventScroll:true});opener=null;});
+})();
+</script>
+<dialog id="sf-compare-dialog" aria-labelledby="sf-compare-title">
+<div class="sf-dialog-head"><div><p>내 지원 관리</p><h2 id="sf-compare-title">지원사업 비교</h2></div><button type="button" class="btn small" id="sf-compare-close" autofocus>닫기</button></div>
+<div id="sf-compare-body"></div></dialog>
+<script>(() => {
+ const source=document.getElementById('compare'), trigger=document.getElementById('sf-compare-open'), hint=document.getElementById('sf-compare-hint'), modal=document.getElementById('sf-compare-dialog'), out=document.getElementById('sf-compare-body');
+ if(typeof modal.showModal!=='function' || !('MutationObserver' in window))return;
+ source.classList.add('sf-compare-source');trigger.parentElement.classList.add('is-ready');
+ function names(){return [...source.querySelectorAll('thead th')].slice(1).map(n=>n.textContent.trim());}
+ function sync(){const n=names().length;trigger.disabled=n<2;hint.textContent=n<2?'저장한 공고에서 2~3개의 비교 칸을 선택해 주세요.':`${n}개 선택됨 · 최대 3개`;}
+ new MutationObserver(sync).observe(source,{childList:true,subtree:true});sync();
+ trigger.addEventListener('click',()=>{
+   const labels=names();if(labels.length<2)return;
+   out.replaceChildren();
+   for(const row of source.querySelectorAll('tbody tr')){
+     const group=document.createElement('section');group.className='sf-compare-row';
+     const heading=document.createElement('h3');heading.textContent=row.cells[0].textContent;group.append(heading);
+     const list=document.createElement('dl');list.style.setProperty('--cols',labels.length);
+     labels.forEach((name,i)=>{const cell=document.createElement('div'), dt=document.createElement('dt'), dd=document.createElement('dd');dt.textContent=name;dd.textContent=row.cells[i+1]?.textContent||'—';cell.append(dt,dd);list.append(cell);});
+     group.append(list);out.append(group);
+   }
+   modal.showModal();out.scrollTop=0;
+ });
+ document.getElementById('sf-compare-close').addEventListener('click',()=>modal.close());
+ modal.addEventListener('click',e=>{if(e.target!==modal)return;const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close();});
+ modal.addEventListener('close',()=>trigger.focus({preventScroll:true}));
+})();</script>
 </body>
 </html>
