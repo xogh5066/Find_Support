@@ -402,7 +402,9 @@
   }
 
   /* ---------- 일정 (캘린더) ---------- */
-  const cal = { y: new Date().getFullYear(), m: new Date().getMonth(), sel: null };
+  const calendarInitialDay = today();
+  const [calendarYear, calendarMonth] = calendarInitialDay.split("-").map(Number);
+  const cal = { y: calendarYear, m: calendarMonth - 1, sel: calendarInitialDay };
 
   function renderCalendar() {
     const first = new Date(cal.y, cal.m, 1);
@@ -423,9 +425,9 @@
       const key = `${cal.y}-${pad(cal.m + 1)}-${pad(d)}`;
       const list = byDay[key] || [];
       const hasFav = list.some((p) => favMap[p.id]);
-      html += `<button type="button" class="day ${key === t ? "today" : ""} ${list.length ? "has" : ""} ${cal.sel === key ? "sel" : ""}" data-day="${key}">
-        <span>${d}</span>
-        ${list.length ? `<i class="dot ${hasFav ? "fav" : ""}">${list.length}</i>` : ""}
+      html += `<button type="button" class="day ${key === t ? "today" : ""} ${list.length ? "has" : ""} ${cal.sel === key ? "sel" : ""}" data-day="${key}" aria-pressed="${cal.sel === key}" aria-label="${key}, 마감 ${list.length}건"${key === t ? ' aria-current="date"' : ""}>
+        <span class="cal-date" aria-hidden="true">${d}</span>
+        ${list.length ? `<i aria-hidden="true" class="dot ${hasFav ? "fav" : ""}">${list.length}</i>` : ""}
       </button>`;
     }
     $("#cal-grid").innerHTML = html;
@@ -444,10 +446,16 @@
         const left = E.dayDiff(t, p.applyEnd);
         const label = left < 0 ? "마감됨" : dl(left);
         return `<li class="cal-item ${favMap[p.id] ? "fav" : ""}">
-          <span class="dd ${left >= 0 && left <= 3 ? "urgent" : ""}">${label}</span>
-          <div class="cal-info"><b>${esc(p.name)}</b><small>${esc(p.org)} · ${esc(p.applyEnd)}</small></div>
-          ${left >= 0 ? `<button type="button" class="btn small" data-alert="${esc(p.id)}">${alertIds().includes(p.id) ? "🔔 끄기" : "🔔 알림"}</button>` : ""}
-          <button type="button" class="btn small" data-ics="${esc(p.id)}">📅</button>
+          <div class="cal-info">
+            <small>${esc(p.org)} · ${esc(p.category)}</small>
+            <h3>${esc(p.name)}</h3>
+            <div class="cal-item-meta"><span class="dd ${left >= 0 && left <= 3 ? "urgent" : ""}">${label}</span><time datetime="${esc(p.applyEnd)}">${esc(p.applyEnd)} 마감</time></div>
+            <p class="cal-amount">${esc(p.amount)}</p>
+          </div>
+          <div class="cal-item-actions">
+            ${left >= 0 ? `<button type="button" class="btn small" data-alert="${esc(p.id)}">${alertIds().includes(p.id) ? "알림 끄기" : "마감 알림"}</button>` : ""}
+            <button type="button" class="btn small" data-ics="${esc(p.id)}">캘린더 저장</button>
+          </div>
         </li>`;
       }).join("")
       : `<li class="cal-empty">마감 일정이 없어요.</li>`;
