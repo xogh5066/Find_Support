@@ -764,6 +764,8 @@
     };
     const when = new Date(data.generatedAt).toLocaleString("ko-KR");
 
+    const tips = new Map((a.tips || []).map(x=>[x.programId,x.text]));
+    $("#ai-tips-body").innerHTML = `<ol class="ai-tips-list">${a.priority.map(x=>`<li><h3>${esc(nameOf(x.programId))}</h3>${tips.has(x.programId)?`<p><strong>AI 조언:</strong> ${esc(tips.get(x.programId))}</p>`:""}<p><strong>먼저 할 일:</strong> ${esc(x.firstAction||x.nextAction)}</p>${x.pending?.length?`<p><strong>확인할 조건:</strong> ${x.pending.map(esc).join(', ')}</p>`:""}</li>`).join("")}</ol><p class="muted">${tips.size ? "AI 조언은 참고용이며 별도로 교차 검증한 문장이 아닙니다." : "공고 데이터에 기록된 다음 행동만 표시합니다."} ${esc(data.disclaimer)}</p>`;
     out.hidden = false;
     out.innerHTML = `
       <div class="ai-card">
@@ -772,6 +774,7 @@
           <span class="muted">${esc(data.model)} · ${esc(when)}</span>
         </div>
         <p class="ai-summary">${esc(a.summary)}</p>
+        ${a.priority.length ? `<button type="button" class="btn primary" id="ai-tips-open" aria-haspopup="dialog">${tips.size ? "AI의 추천" : "신청 준비 안내"}</button>` : ""}
 
         ${a.priority.length ? `<h4>먼저 확인할 공고</h4><p class="muted">지원 목적, 모집 상태, 확인된 조건과 마감일을 기준으로 정리했어요.</p>` : ""}
         ${a.priority.length ? `<ol class="ai-priority">${a.priority.map((x, i) => `
@@ -794,6 +797,7 @@
 
         <p class="disclaimer">${esc(data.disclaimer)}</p>
       </div>`;
+    $("#ai-tips-open")?.addEventListener("click", () => $("#ai-tips-dialog").showModal());
   }
 
   $("#ai-example").addEventListener("click", () => {
