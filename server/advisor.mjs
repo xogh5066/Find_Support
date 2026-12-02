@@ -24,7 +24,7 @@ export async function advise(
   const activeMap = new Map(programList.map(p => [p.id, p]));
   const { profile, memos } = input;
   const housing = /월세|임대료|보증금|주거/.test(memos);
-  const shortlist = programList.map(p=>({p,r:E.evaluate(p,profile,today)})).filter(({r})=>r.phase!=='closed'&&r.verdict!=='mismatch');
+  const shortlist = programList.filter(p=>E.matchesDiscoveryLocation(p,profile)).map(p=>({p,r:E.evaluate(p,profile,today)})).filter(({r})=>r.phase!=='closed'&&r.verdict!=='mismatch');
   const phaseRank=r=>({open:0,always:0,upcoming:1}[r.phase]??2);
   const fit=p=>housing&&p.category==='주거지원'?( /월세|임대료/.test(p.name)?2:1):0;
   const order=(a,b)=>fit(b.p)-fit(a.p)||phaseRank(a.r)-phaseRank(b.r)||(a.r.verdict!=='match')-(b.r.verdict!=='match')||(a.p.applyEnd||'9999').localeCompare(b.p.applyEnd||'9999');
@@ -35,7 +35,7 @@ export async function advise(
     profile,
     memos,
     // AI가 실시간으로 불러온 공고 ID 목록도 참고해 추천할 수 있도록 전달
-    availablePrograms: evidence.map(({id,name,category,provider,regions,residenceDistricts,locations,needsReview,statuses,applyStart,applyEnd,minAge,maxAge,householdTypes,incomeLimits,minGpa,employment})=>({id,name,category,provider,regions,residenceDistricts,locations,needsReview,statuses,applyStart,applyEnd,minAge,maxAge,householdTypes,incomeLimits,minGpa,employment})),
+    availablePrograms: evidence.map(({id,name,category,provider,regions,residenceDistricts,locations,locationLabel,needsReview,statuses,applyStart,applyEnd,minAge,maxAge,householdTypes,incomeLimits,minGpa,employment})=>({id,name,category,provider,regions,residenceDistricts,locations,locationLabel,needsReview,statuses,applyStart,applyEnd,minAge,maxAge,householdTypes,incomeLimits,minGpa,employment})),
     response: { state: 'ok|question|not_found', programIds: ['공고 ID, 최대 3건'], question: '질문 하나 또는 빈 문자열', tips: [{programId:'추천 후보 ID', text:'근거 자료에 있는 내용으로 다음 행동을 쉬운 말 한 문장으로 설명'}] }
   });
   if (!['ok', 'question', 'not_found'].includes(a?.state)) throw Error('primary_format');
