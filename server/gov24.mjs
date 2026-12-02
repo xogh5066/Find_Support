@@ -1,3 +1,4 @@
+import engine from "../js/engine.js";
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
@@ -40,21 +41,26 @@ function mapProvider(orgType = '', orgName = '') {
   return '민간기관';
 }
 
-function mapRegions(orgName = '', target = '') {
-  const regionMap = [
-    ['서울', '서울'], ['부산', '부산'], ['대구', '대구'], ['인천', '인천'],
-    ['광주', '광주'], ['대전', '대전'], ['울산', '울산'], ['세종', '세종'],
-    ['경기', '경기'], ['강원', '강원'], ['충북', '충북'], ['충청북', '충북'],
-    ['충남', '충남'], ['충청남', '충남'], ['전북', '전북'], ['전라북', '전북'],
-    ['전남', '전남'], ['전라남', '전남'], ['경북', '경북'], ['경상북', '경북'],
-    ['경남', '경남'], ['경상남', '경남'], ['제주', '제주']
-  ];
-  const found = new Set();
-  for (const [keyword, shortName] of regionMap) {
-    if (orgName.includes(keyword)) found.add(shortName);
+export function gov24Location(title, serviceArea, orgName) {
+  const primary = `${serviceArea || ''} ${title || ''}`;
+  const at = (text, names) => names.some(n => new RegExp(`(?:^|[^가-힣])${n}(?=$|[^가-힣]|\\s*시|\\s*도)`).test(text));
+  function parse(text) {
+    const provinces = Object.keys(engine.DISTRICTS).filter(k => at(text,[k,...(engine.locationAliases[k] || [])]));
+    const pairs = Object.entries(engine.DISTRICTS).flatMap(([k,ds])=>ds.filter(d=>at(text,[d])).map(d=>[k,d]));
+    if (!provinces.length) for (const [k,d] of pairs) if (pairs.filter(x=>x[1]===d).length===1 && !provinces.includes(k)) provinces.push(k);
+    const districts = Object.fromEntries(provinces.map(k=>[k,pairs.filter(x=>x[0]===k).map(x=>x[1])]));
+    return {locations:provinces,locationDistricts:districts};
   }
-  if (found.size > 0) return [...found];
-  return null;
+  if (/^(전국|전국 대상|전국 공통)$/.test(String(serviceArea || '').trim())) return {locations:['전국'],locationDistricts:{}};
+  const result=parse(primary);
+  const org=parse(orgName);
+  if (!result.locations.length && org.locations.length===1) {
+    const k=org.locations[0];
+    result.locations.push(k);
+    result.locationDistricts[k]=engine.DISTRICTS[k].filter(d=>at(primary,[d]));
+    if (!result.locationDistricts[k].length) result.locationDistricts[k]=org.locationDistricts[k];
+  }
+  return result;
 }
 
 function mapStatuses(target = '', name = '') {
@@ -141,7 +147,7 @@ function normalizeGov24Item(item, detail = {}, todayStr) {
     statuses: mapStatuses(targetText, rawName),
     regions: null,
     needsReview: true,
-    locations: mapRegions(orgName, targetText),
+    ...gov24Location(rawName, detail['서비스 참고 지역'] || item['서비스 참고 지역'] || detail['서비스지역'] || item['서비스지역'], orgName),
     grades: null,
     minAge: ageMatch ? Number(ageMatch[1]) : null,
     maxAge: ageMatch ? Number(ageMatch[2]) : null,
