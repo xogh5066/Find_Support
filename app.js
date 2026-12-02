@@ -278,7 +278,7 @@
           ${p.needsReview ? '<span class="badge warn">원문 확인 필요</span>' : ""}
         </div>
         <div class="amount">💰 ${esc(p.amount)}</div>
-        <div class="period">📅 ${esc(p.applyStart || "상시")} ~ ${esc(p.applyEnd || "상시")}${p.recurring ? " · 반복 모집" : ""}</div>
+        <div class="period">📅 ${p.id.startsWith("lh-") ? `공고 기간 ${esc(p.applyStart || "미확인")} ~ ${esc(p.applyEnd || "미확인")} · 실제 접수 일정은 원문 확인` : `${esc(p.applyStart || "시작일 미확인")} ~ ${esc(p.applyEnd || (p.recurring ? "상시" : "마감일 미확인"))}${p.recurring ? " · 반복 모집" : ""}`}</div>
         ${r && pr ? `<p class="reason">💡 ${esc(r.reason)}</p>` : ""}
         <details>
           <summary>자세히 보기</summary>
@@ -494,7 +494,7 @@
 
     if (pr) {
       P.filter((p) => pr.cats.includes(p.category) && E.isOpening(p, t)).forEach((p) => {
-        items.push({ id: p.id, urgent: false, icon: "🆕", text: `신규 모집 시작: ${p.name}`, sub: `신청 시작일 ${p.applyStart}` });
+        items.push({ id: p.id, urgent: false, icon: "🆕", text: `${p.id.startsWith("lh-") ? "최근 게시 공고" : "신규 모집 시작"}: ${p.name}`, sub: p.id.startsWith("lh-") ? `공고 게시일 ${p.applyStart} · 공고 마감일 ${p.applyEnd || "미확인"} · 실제 접수 일정은 공고 원문 확인` : `신청 시작일 ${p.applyStart} · 마감일 ${p.applyEnd || (p.recurring ? "상시 모집" : "미확인")}` });
       });
     }
 
