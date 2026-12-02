@@ -85,6 +85,7 @@
       status: w.status || null,
       grade: numOrNull(w.grade),
       region: w.region || null,
+      district: (DISTRICTS[w.region] || []).includes(w.district) ? w.district : null,
       age: numOrNull(w.age),
       household: w.household || null,
       size: Math.max(1, numOrNull(w.size) || 1),
@@ -826,7 +827,7 @@
     const pr = buildProfile(raw?.saved ? raw : {});
     const body = {
       profile: {
-        need: raw?.saved ? raw.need : null, status: pr.status, grade: pr.grade, region: pr.region, age: pr.age,
+        need: raw?.saved ? raw.need : null, status: pr.status, grade: pr.grade, region: pr.region, district: pr.district, age: pr.age,
         household: pr.household, size: raw?.saved ? pr.size : null, income: pr.income, gpa: pr.gpa, employed: pr.employed
       },
       memos: [...AI.memos, typed].filter(Boolean)
