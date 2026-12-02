@@ -242,7 +242,7 @@
     if (!pr) return;
     const t = today();
     const items = E.rank(
-      P.filter((p) => pr.cats.includes(p.category)).map((p) => ({ p, r: E.evaluate(p, pr, t) }))
+      P.filter((p) => pr.cats.includes(p.category) && E.matchesDiscoveryLocation(p, pr)).map((p) => ({ p, r: E.evaluate(p, pr, t) }))
     );
     const match = items.filter((x) => x.r.verdict === "match" && x.r.phase !== "closed").length;
     $("#reco-summary").textContent = `나에게 맞는 지원 ${match}건을 먼저 보여드려요`;
@@ -294,6 +294,7 @@
           ${p.needsReview ? '<span class="badge warn">원문 확인 필요</span>' : ""}
         </div>
         <div class="amount">💰 ${esc(p.amount)}</div>
+        ${p.id.startsWith("lh-") ? `<div class="period">공급 지역: ${esc(p.locationLabel || p.locations?.join(", ") || "원문 확인")} · 거주 자격은 원문 확인</div>` : ""}
         <div class="period">📅 ${p.id.startsWith("lh-") ? `공고 기간 ${esc(p.applyStart || "미확인")} ~ ${esc(p.applyEnd || "미확인")} · 실제 접수 일정은 원문 확인` : `${esc(p.applyStart || "시작일 미확인")} ~ ${esc(p.applyEnd || (p.recurring ? "상시" : "마감일 미확인"))}${p.recurring ? " · 반복 모집" : ""}`}</div>
         ${r && pr ? `<p class="reason">💡 ${esc(r.reason)}</p>` : ""}
         <details>
@@ -750,7 +751,7 @@
     const t = today();
     const steps = E.answerNextSteps(pr, P, t);
     const top = E.rank(
-      P.filter((p) => pr.cats.includes(p.category)).map((p) => ({ p, r: E.evaluate(p, pr, t) }))
+      P.filter((p) => pr.cats.includes(p.category) && E.matchesDiscoveryLocation(p, pr)).map((p) => ({ p, r: E.evaluate(p, pr, t) }))
     ).filter((x) => x.r.phase !== "closed" && x.r.verdict !== "mismatch").slice(0, 3);
 
     out.hidden = false;
