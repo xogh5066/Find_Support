@@ -54,7 +54,7 @@ function mapRegions(orgName = '', target = '') {
     if (orgName.includes(keyword)) found.add(shortName);
   }
   if (found.size > 0) return [...found];
-  return ['전국'];
+  return null;
 }
 
 function mapStatuses(target = '', name = '') {
@@ -140,6 +140,7 @@ function normalizeGov24Item(item, detail = {}, todayStr) {
     amount: benefitText.replace(/\s+/g, ' ').slice(0, 65) || '상세 공고 확인',
     statuses: mapStatuses(targetText, rawName),
     regions: null,
+    needsReview: true,
     locations: mapRegions(orgName, targetText),
     grades: null,
     minAge: ageMatch ? Number(ageMatch[1]) : null,
