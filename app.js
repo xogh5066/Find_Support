@@ -773,14 +773,15 @@
         </div>
         <p class="ai-summary">${esc(a.summary)}</p>
 
-        <h4>우선순위</h4>
+        ${a.priority.length ? `<h4>먼저 확인할 공고</h4><p class="muted">지원 목적, 모집 상태, 확인된 조건과 마감일을 기준으로 정리했어요.</p>` : ""}
         ${a.priority.length ? `<ol class="ai-priority">${a.priority.map((x, i) => `
           <li style="--i:${i}">
             <b>${esc(nameOf(x.programId))}</b>
-            <p>${esc(x.reason)}</p>
-            <p class="next">👉 ${esc(x.nextAction)}</p>
+            <p>${esc(x.status||x.reason)}</p>
+            ${x.firstAction ? `<dl class="ai-action-list"><dt>먼저 할 일</dt><dd>${esc(x.firstAction)}</dd><dt>마감일</dt><dd>${esc(x.deadline)}</dd><dt>준비 서류</dt><dd>${esc(x.documents)}</dd>${x.pending?.length?`<dt>확인할 조건</dt><dd>${x.pending.map(esc).join(', ')}</dd>`:''}</dl>` : `<p>${esc(x.nextAction)}</p>`}
+            <button type="button" class="btn small" data-opening-id="${esc(x.programId)}" aria-haspopup="dialog">자세히 보기</button>
             ${linkOf(x.programId)}
-          </li>`).join("")}</ol>` : `<p class="muted">추천할 제도가 없어요.</p>`}
+          </li>`).join("")}</ol>` : (a.missingInfo.length ? "" : `<p class="muted">지원사업 탐색에서 조건을 바꿔 다시 찾아볼 수 있어요.</p>`)}
 
         ${a.urgentDeadlines.length ? `<h4>마감 임박</h4><ul class="plain urgent-list">${a.urgentDeadlines.map((x) =>
           `<li><b>${esc(nameOf(x.programId))}</b> — ${esc(x.message)}</li>`).join("")}</ul>` : ""}
@@ -795,6 +796,12 @@
       </div>`;
   }
 
+  $("#ai-example").addEventListener("click", () => {
+    const field=$("#memo-input");
+    if (!field.value.trim()) field.value="부산에 사는 대학생인데 이번 달 월세가 밀렸어요. 먼저 확인할 지원과 준비할 서류를 알려주세요.";
+    field.focus();
+  });
+
   async function runAi() {
     const raw = load(K.profile, null);
     const typed = $("#memo-input").value.trim();
@@ -805,7 +812,7 @@
     const body = {
       profile: {
         need: raw?.saved ? raw.need : null, status: pr.status, grade: pr.grade, region: pr.region, age: pr.age,
-        household: pr.household, size: pr.size, income: pr.income, gpa: pr.gpa, employed: pr.employed
+        household: pr.household, size: raw?.saved ? pr.size : null, income: pr.income, gpa: pr.gpa, employed: pr.employed
       },
       memos: [...AI.memos, typed].filter(Boolean)
     };
