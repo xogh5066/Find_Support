@@ -172,6 +172,21 @@ window.PROGRAMS = [
     rejectReasons: ["월세 이체 내역 부족", "부산 거주 요건 미충족"]
   },
   {
+    id: "house-district-demo", name: "[샘플] 부산 해운대구 월세 지원", category: "주거지원", provider: "지자체", org: "예시 부산시",
+    amount: "월 최대 20만원, 최대 12개월", statuses: ["대학생", "졸업·취업준비"], regions: ["부산"], residenceDistricts: { 부산: ["해운대구"] }, grades: null,
+    minAge: 19, maxAge: 34, minGpa: null, employment: "any", householdTypes: null,
+    incomeLimits: [1800000, 3000000, 3800000, 4500000], extraPerMember: 600000,
+    applyStart: "2026-11-20", applyEnd: "2026-12-15", recurring: false, updatedAt: "2026-11-24",
+    url: "https://example.com/house-district-demo", channel: "지자체 복지 포털", reviewer: "시 주거복지과 (거주·소득 확인)",
+    docs: [
+      { name: "월세 계약서", how: "임대인과 체결한 계약서 사본" },
+      { name: "주민등록등본", how: "정부24 발급" },
+      { name: "통장사본", how: "월세 이체 내역이 보이는 통장 사본" }
+    ],
+    steps: ["자격 진단", "포털 신청", "서류 제출", "매월 지원금 지급"],
+    rejectReasons: ["월세 이체 내역 부족", "부산 거주 요건 미충족"]
+  },
+  {
     id: "house-single-12", name: "[샘플] 1인 가구 임대료 지원", category: "주거지원", provider: "재단", org: "예시 주거재단",
     amount: "월 최대 15만원", statuses: ["졸업·취업준비", "대학생"], regions: ["전국"], grades: null,
     minAge: null, maxAge: null, minGpa: null, employment: "any", householdTypes: ["1인 가구"],
