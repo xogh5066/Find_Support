@@ -143,7 +143,7 @@
       ? `${fails.map((c) => c.label).join(", ")} 조건이 맞지 않아요`
       : passes.length
         ? passes.join(" · ")
-        : "입력한 정보로 확인할 조건이 없어요";
+        : p.needsReview ? "신청 자격은 공식 공고에서 확인해 주세요" : "입력한 정보로 확인할 조건이 없어요";
 
     return {
       verdict,
@@ -242,11 +242,19 @@
   }
 
   // Location limits personalized discovery, not eligibility.
+  const locationAliases = {서울:['서울특별시'],부산:['부산광역시'],대구:['대구광역시'],인천:['인천광역시'],광주:['광주광역시'],대전:['대전광역시'],울산:['울산광역시'],세종:['세종특별자치시'],경기:['경기도'],강원:['강원도','강원특별자치도'],충북:['충청북도'],충남:['충청남도'],전북:['전라북도','전북특별자치도'],전남:['전라남도'],경북:['경상북도'],경남:['경상남도'],제주:['제주도','제주특별자치도']};
   function matchesDiscoveryLocation(p, profile) {
-    if (!String(p.id).startsWith("lh-") || !profile?.region) return true;
-    return Array.isArray(p.locations) && p.locations.includes(profile.region);
+    if (!/^(lh|bokjiro|gov24)-/.test(p.id) || !profile?.region) return true;
+    const known = Array.isArray(p.locations) && p.locations.length > 0;
+    return known ? p.locations.includes('전국') || p.locations.includes(profile.region) : !p.id.startsWith('lh-');
   }
-  const api = { matchesDiscoveryLocation,
+  function matchesDiscoveryQuery(p, query) {
+    const q = query.trim().toLowerCase();
+    const locations = [...(p.locations || []), ...(p.regions || [])];
+    const aliases = locations.flatMap(x=>locationAliases[x] || []);
+    return !q || [p.name,p.org,p.locationLabel,...locations,...aliases].filter(Boolean).join(' ').toLowerCase().includes(q);
+  }
+  const api = { matchesDiscoveryLocation, matchesDiscoveryQuery,
     ALL_CATS, VERDICT_LABEL, PHASE_LABEL, STAGES, NEED_MAP,
     todayStr, dayDiff, addDays, won,
     incomeLimit, getPhase, evaluate, rank,
