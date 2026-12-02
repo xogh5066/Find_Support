@@ -872,3 +872,12 @@ body:has(#sf-program-dialog[open]){overflow:hidden}
 .cal-item-meta,.cal-item-actions{display:flex;align-items:center;flex-wrap:wrap;gap:7px}.cal-item-meta time{font-size:.8rem;color:var(--muted)}
 #calendar .cal-item .dd{padding:4px 8px;background:var(--surface-2);border-radius:6px}#calendar .cal-item .dd.urgent{background:var(--bad-bg);color:var(--bad)}
 .cal-amount{font-weight:650;margin:9px 0 0;line-height:1.4}.cal-item-actions{border-top:1px solid var(--border);margin-top:11px;padding-top:10px}
+
+/* Help contrast, opening alert action, and list pagination */
+.help-answer{margin-top:14px}
+.help-q .btn.on,.help-q .btn.on:hover,.help-q .btn.on:focus-visible{color:var(--text);font-weight:700}
+#alert-area .alert-copy{flex:1;min-width:0;overflow-wrap:anywhere}
+#alert-area .alert-detail{flex:none;white-space:nowrap;margin-inline-start:auto}
+.sf-pages:not([hidden]){display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:20px;color:var(--muted);font-size:.875rem}
+.sf-pages button:disabled{opacity:.5;cursor:default}
+#reco-list,#ex-list{scroll-margin-top:72px}
