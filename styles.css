@@ -901,3 +901,7 @@ body:has(#sf-program-dialog[open]){overflow:hidden}
 
 #calendar .cal-item-actions {display:flex;flex-wrap:nowrap;align-items:stretch;gap:4px;}
 #calendar .cal-item-actions > .btn {flex:1 1 0;min-width:0;min-height:36px;padding:5px 2px;font-size:clamp(10px,3vw,12px);line-height:1.25;white-space:nowrap;justify-content:center;text-align:center;}
+
+/* Compact action row when only favorite and official link are present. */
+:is(#reco-wrap,#explore) .card > .card-foot:has(> [data-fav] + a:last-child) {grid-template-rows:minmax(36px,auto);}
+:is(#reco-wrap,#explore) .card > .card-foot > [data-fav] + a:last-child {grid-area:1/2;}
