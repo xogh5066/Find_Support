@@ -27,7 +27,7 @@ export async function advise(
   const shortlist = programList.filter(p=>E.matchesDiscoveryLocation(p,profile)).map(p=>({p,r:E.evaluate(p,profile,today)})).filter(({r})=>r.phase!=='closed'&&r.verdict!=='mismatch');
   const phaseRank=r=>({open:0,always:0,upcoming:1}[r.phase]??2);
   const fit=p=>housing&&p.category==='주거지원'?( /월세|임대료/.test(p.name)?2:1):0;
-  const order=(a,b)=>fit(b.p)-fit(a.p)||phaseRank(a.r)-phaseRank(b.r)||(a.r.verdict!=='match')-(b.r.verdict!=='match')||(a.p.applyEnd||'9999').localeCompare(b.p.applyEnd||'9999');
+  const order=(a,b)=>fit(b.p)-fit(a.p)||E.locationOrder(a.p,profile)-E.locationOrder(b.p,profile)||phaseRank(a.r)-phaseRank(b.r)||(a.r.verdict!=='match')-(b.r.verdict!=='match')||(a.p.applyEnd||'9999').localeCompare(b.p.applyEnd||'9999');
   const evidence=shortlist.sort(order).slice(0,40).map(({p})=>p);
   const eligibleIds=new Set(evidence.map(p=>p.id));
   const a = await callPrimary({
@@ -35,7 +35,7 @@ export async function advise(
     profile,
     memos,
     // AI가 실시간으로 불러온 공고 ID 목록도 참고해 추천할 수 있도록 전달
-    availablePrograms: evidence.map(({id,name,category,provider,regions,residenceDistricts,locations,locationLabel,needsReview,statuses,applyStart,applyEnd,minAge,maxAge,householdTypes,incomeLimits,minGpa,employment})=>({id,name,category,provider,regions,residenceDistricts,locations,locationLabel,needsReview,statuses,applyStart,applyEnd,minAge,maxAge,householdTypes,incomeLimits,minGpa,employment})),
+    availablePrograms: evidence.map(p=>({...p,locationDistricts:E.discoveryDistricts(p)})).map(({id,name,category,provider,regions,residenceDistricts,locations,locationDistricts,locationLabel,needsReview,statuses,applyStart,applyEnd,minAge,maxAge,householdTypes,incomeLimits,minGpa,employment})=>({id,name,category,provider,regions,residenceDistricts,locations,locationDistricts,locationLabel,needsReview,statuses,applyStart,applyEnd,minAge,maxAge,householdTypes,incomeLimits,minGpa,employment})),
     response: { state: 'ok|question|not_found', programIds: ['공고 ID, 최대 3건'], question: '질문 하나 또는 빈 문자열', tips: [{programId:'추천 후보 ID', text:'근거 자료에 있는 내용으로 다음 행동을 쉬운 말 한 문장으로 설명'}] }
   });
   if (!['ok', 'question', 'not_found'].includes(a?.state)) throw Error('primary_format');
@@ -56,7 +56,7 @@ export async function advise(
   }
  let verification='incomplete', reviews=[];
  try{
-  const v=await callVerifier({today,profile,memos,primary:{state:a.state,question:clean(a.question),programIds:ids},sourceNotices:evidence,response:{stateAgrees:true,items:[{programId:'ID',agrees:true}]}});
+  const v=await callVerifier({today,profile,memos,primary:{state:a.state,question:clean(a.question),programIds:ids},sourceNotices:evidence.map(p=>({...p,locationDistricts:E.discoveryDistricts(p)})),response:{stateAgrees:true,items:[{programId:'ID',agrees:true}]}});
   if(typeof v?.stateAgrees!=='boolean'||!Array.isArray(v.items)||candidates.some(({p})=>!v.items.some(x=>x?.programId===p.id&&typeof x.agrees==='boolean'))) throw Error('verifier_format');
   reviews=v.items; verification=!v.stateAgrees||cautions.length||candidates.some(({p})=>reviews.find(x=>x?.programId===p.id)?.agrees!==true)?'disagree':'checked';
  }catch{cautions.push('교차 검증 미완료 · 두 번째 검증 응답을 확인하지 못했습니다.');}
