@@ -45,32 +45,15 @@
 
 진단과 AI 상담은 신청 준비를 돕는 안내이며 자격 확정이나 신청을 대신하지 않습니다. 저장된 진단 답변은 브라우저에서 사용하고, AI 상담을 실행하면 메모와 진단 조건이 팩트챗 추천·검토에 전달됩니다. 주민등록번호, 계좌번호, 상세 주소는 입력하지 마세요.
 
-## 실행 및 배포
-
-Node.js 18 이상이 필요합니다.
-
-```sh
-npm start    # 웹 서버 실행
-npm test     # AI 상담 모의 테스트 실행(실제 API 호출 검증 아님)
-```
-
-Render에서는 **Node Web Service**로 구성하고 시작 명령을 `npm start`로 설정합니다. `package.json`이 저장소 루트에 있다면 Root Directory는 비워 둡니다. 기본 서버 실행에는 별도 빌드가 필요하지 않습니다. 실제 배포 브랜치는 Render 서비스 설정을 확인하세요.
-
-- **팩트챗:** `FACTCHAT_BASE_URL`, `FACTCHAT_PRIMARY_ID`, `FACTCHAT_VERIFIER_ID`, `FACTCHAT_PRIMARY_KEY`. 두 ID에는 모델명이 아닌 각 Studio 챗봇의 실제 숫자 ID를 입력하고 API 접근을 활성화합니다. 검토용 키가 별도라면 `FACTCHAT_VERIFIER_KEY`를 설정합니다.
-- **공공 API:** `GOV24_API_KEY`, `BOKJIRO_API_KEY`, `LH_API_KEY`. 각 출처에 사용 권한이 있는 발급 키를 사용하세요.
-- 키 값은 Render의 서버 환경변수에만 등록하고 저장소나 브라우저 코드에 넣지 않습니다.
-
 ### 무엇을 바꾸면 업데이트되나요?
 
 | 바꿀 내용 | 수정할 파일 |
 | --- | --- |
-| GitHub 프로젝트 소개 | `README.md` — 웹 화면·기능에는 영향 없음 |
+| GitHub 프로젝트 소개 | `README.md` |
 | 화면 구조, 배치, 스타일 | `index.html`, `styles.css` |
 | 목록 페이지네이션, 배너 문구, 캘린더 초기 선택, 버튼 동작 | `app.js` |
 | 자격 비교와 마감 판정 규칙 | `js/engine.js` |
-| 기본 시연용 공고 | `data/programs.js`, `data/programs.sample.js` · Studio 시연 자료도 맞추려면 `challenge/sample-notices.md`를 함께 갱신 |
+| 기본 시연용 공고 | `data/programs.js`, `data/programs.sample.js` , `challenge/sample-notices.md` |
 | AI 추천·검토 호출과 서버 처리 | `server/advisor.mjs`, `server/server.mjs` |
 | 공공데이터 조회·변환 | `server/bokjiro.mjs`, `server/gov24.mjs`, `server/lh.mjs` |
-| 챗봇 지시문 | `challenge/agent-instructions.md`, `challenge/verifier-instructions.md`를 수정하고 **Studio에도 반영** |
-
-웹 변경은 Render가 연결한 브랜치에 커밋합니다. 자동 배포가 꺼져 있다면 **Manual Deploy → Deploy latest commit**을 실행합니다. 재배포 후 검색·상세 창·마감 일정·AI 상담을 각각 확인하세요. Studio의 지시문이나 지식 자료는 GitHub 커밋만으로 자동 갱신되지 않습니다.
+| 챗봇 지시문 | `challenge/agent-instructions.md`, `challenge/verifier-instructions.md` |
