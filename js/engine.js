@@ -82,6 +82,13 @@
         `대상 지역: ${p.regions.join(", ")}`, "거주 지역을 입력하면 확인됩니다");
     }
 
+    const allowedDistricts = p.residenceDistricts?.[pr.region];
+    if (allowedDistricts?.length) {
+      push("district", "거주 시·군·구", pr.district,
+        allowedDistricts.includes(pr.district), `${pr.district} 거주 조건 충족`,
+        `대상 시·군·구: ${allowedDistricts.join(", ")}`, "거주 시·군·구를 선택하면 확인할 수 있어요");
+    }
+
     // 원문 검수가 끝나지 않은 항목은 항상 '확인 필요'로 표시
     if (p.needsReview) {
       checks.push({ key: "source", label: "공고 원문", ok: null, detail: "대상 조건은 공고 원문에서 확인해야 해요" });
