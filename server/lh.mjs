@@ -49,6 +49,7 @@ function normalizeLhItem(item, todayStr) {
     locationLabel: regionName === '전국' ? null : regionName,
     regions: null,
     locations: mapLhRegion(regionName),
+    districtSource: regionName + " " + title,
     grades: null,
     minAge: null,
     maxAge: null,
