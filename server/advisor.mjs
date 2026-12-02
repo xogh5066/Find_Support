@@ -23,14 +23,19 @@ export async function advise(
 ) {
   const activeMap = new Map(programList.map(p => [p.id, p]));
   const { profile, memos } = input;
+  const housing = /월세|임대료|보증금|주거/.test(memos);
+  const shortlist = programList.map(p=>({p,r:E.evaluate(p,profile,today)})).filter(({r})=>r.phase!=='closed'&&r.verdict!=='mismatch');
+  const phaseRank=r=>({open:0,always:0,upcoming:1}[r.phase]??2);
+  const fit=p=>housing&&p.category==='주거지원'?( /월세|임대료/.test(p.name)?2:1):0;
+  const order=(a,b)=>fit(b.p)-fit(a.p)||phaseRank(a.r)-phaseRank(b.r)||(a.r.verdict!=='match')-(b.r.verdict!=='match')||(a.p.applyEnd||'9999').localeCompare(b.p.applyEnd||'9999');
+  const evidence=shortlist.sort(order).slice(0,40).map(({p})=>p);
+  const eligibleIds=new Set(evidence.map(p=>p.id));
   const a = await callPrimary({
     today,
     profile,
     memos,
     // AI가 실시간으로 불러온 공고 ID 목록도 참고해 추천할 수 있도록 전달
-    availablePrograms: programList.slice(0, 40).map(({ id, name, category, provider, regions, statuses }) => ({
-      id, name, category, provider, regions, statuses
-    })),
+    availablePrograms: evidence.map(({id,name,category,provider,regions,statuses,applyStart,applyEnd,minAge,maxAge,householdTypes,incomeLimits,minGpa,employment})=>({id,name,category,provider,regions,statuses,applyStart,applyEnd,minAge,maxAge,householdTypes,incomeLimits,minGpa,employment})),
     response: { state: 'ok|question|not_found', programIds: ['공고 ID, 최대 3건'], question: '질문 하나 또는 빈 문자열' }
   });
   if (!['ok', 'question', 'not_found'].includes(a?.state)) throw Error('primary_format');
@@ -46,17 +51,18 @@ export async function advise(
       cautions.push(`${p.name}: 마감 또는 입력 조건 불일치로 제외했습니다.`);
       continue;
     }
+    if (!eligibleIds.has(id)) { cautions.push(`${p.name}: 이번 상담의 검토 범위 밖이라 제외했습니다.`); continue; }
     candidates.push({ p, r });
   }
  let verification='incomplete', reviews=[];
  try{
-  const v=await callVerifier({today,profile,memos,primary:{state:a.state,question:clean(a.question),programIds:ids},sourceNotices:a.state==='ok'?candidates.map(x=>x.p):P.map(({id,name,category,statuses,regions,applyStart,applyEnd})=>({id,name,category,statuses,regions,applyStart,applyEnd})),response:{stateAgrees:true,items:[{programId:'ID',agrees:true}]}});
+  const v=await callVerifier({today,profile,memos,primary:{state:a.state,question:clean(a.question),programIds:ids},sourceNotices:evidence,response:{stateAgrees:true,items:[{programId:'ID',agrees:true}]}});
   if(typeof v?.stateAgrees!=='boolean'||!Array.isArray(v.items)||candidates.some(({p})=>!v.items.some(x=>x?.programId===p.id&&typeof x.agrees==='boolean'))) throw Error('verifier_format');
   reviews=v.items; verification=!v.stateAgrees||cautions.length||candidates.some(({p})=>reviews.find(x=>x?.programId===p.id)?.agrees!==true)?'disagree':'checked';
  }catch{cautions.push('교차 검증 미완료 · 두 번째 검증 응답을 확인하지 못했습니다.');}
  const phaseLabel={open:'신청 중',upcoming:'신청 예정',always:'상시',closed:'마감'};
- const priority=candidates.map(({p,r})=>({programId:p.id,reason:`공고 ${p.id} · ${phaseLabel[r.phase]||'모집 상태 미확인'} · ${r.verdict==='check'?'확인 필요: '+reasons(r):'입력 기준 비교 결과 충족'} · ${verification==='checked'?'교차 검토 완료':'추가 확인 필요'}`,nextAction:`마감: ${p.applyEnd||(p.recurring?'상시':'미확인')} / 준비 서류: ${(p.docs||[]).map(d=>d.name).join(', ')||'미확인'} / 첫 행동: ${p.steps?.[0]||'공고 자료 확인'}`}));
- return {model:'팩트챗 추천 + 독립 검토',generatedAt:new Date().toISOString(),verification,candidates:candidates.map(({p})=>({id:p.id,name:p.name})),disclaimer:'시연용 가상 공고입니다. 교차 검토 결과는 신청 자격을 보장하지 않습니다.',advice:{summary:(a.state==='question'?'추천 전에 추가 정보가 필요합니다.':a.state==='not_found'?'현재 시연 자료에서 해당 공고를 찾지 못했어요.':priority.length?'우선 확인할 공고입니다.':'입력 기준으로 표시할 후보가 없습니다.')+(verification==='disagree'?' 교차 검토에서 불일치가 발견됐습니다.':''),priority,urgentDeadlines:[],missingInfo:a.state==='question'?[clean(a.question)]:[],cautions}};
+ const priority=candidates.sort((a,b)=>(reviews.find(v=>v.programId===b.p.id)?.agrees===true)-(reviews.find(v=>v.programId===a.p.id)?.agrees===true)||order(a,b)).map(({p,r})=>({programId:p.id,status:phaseLabel[r.phase]||'모집 상태 미확인', deadline:p.id.startsWith('lh-')?'실제 접수 마감은 공고 원문 확인':p.applyEnd||(p.recurring?'상시':'미확인'), documents:(p.docs||[]).map(d=>d.name).join(', ')||'공고 원문 확인', firstAction:p.steps?.[0]||'운영기관 공고에서 접수 일정과 자격 확인', pending:r.checks.filter(x=>x.ok!==true).map(x=>x.label), reason:`공고 ${p.id} · ${phaseLabel[r.phase]||'모집 상태 미확인'} · ${r.verdict==='check'?'확인 필요: '+reasons(r):'입력 기준 비교 결과 충족'} · ${verification==='checked'?'교차 검토 완료':'추가 확인 필요'}`,nextAction:`마감: ${p.applyEnd||(p.recurring?'상시':'미확인')} / 준비 서류: ${(p.docs||[]).map(d=>d.name).join(', ')||'미확인'} / 첫 행동: ${p.steps?.[0]||'공고 자료 확인'}`}));
+ return {model:'팩트챗 추천 + 독립 검토',generatedAt:new Date().toISOString(),verification,candidates:candidates.map(({p})=>({id:p.id,name:p.name})),disclaimer:'[샘플]은 가상 공고입니다. 실제 신청 자격과 접수 일정은 운영기관 원문에서 확인하세요.',advice:{summary:(a.state==='question'?'추천 전에 추가 정보가 필요합니다.':a.state==='not_found'?'이번에 확인한 자료에서 관련 공고를 찾지 못했어요.':priority.length?'우선 확인할 공고입니다.':'입력 기준으로 표시할 후보가 없습니다.')+(verification==='disagree'?' 교차 검토에서 불일치가 발견됐습니다.':''),priority,urgentDeadlines:[],missingInfo:a.state==='question'?[clean(a.question)]:[],cautions}};
 }
 export function studioCall(base,id,key,stage="unknown"){
  const u=new URL(base); if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash)throw Error('invalid_base');
