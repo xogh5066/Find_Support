@@ -149,6 +149,8 @@ function normalizeBokjiroItem(itemXml, detailXml = '', scope = 'national', today
     regions: null,
     needsReview: true,
     locations: isLocal ? mapRegions(ctpvNm, sggNm, orgName) : ['전국'],
+    locationLabel: [ctpvNm, sggNm].filter(Boolean).join(" "),
+    districtSource: sggNm,
     grades: null,
     minAge: ageMatch ? Number(ageMatch[1]) : null,
     maxAge: ageMatch ? Number(ageMatch[2]) : null,
