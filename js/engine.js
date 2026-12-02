@@ -241,7 +241,12 @@
     };
   }
 
-  const api = {
+  // Location limits personalized discovery, not eligibility.
+  function matchesDiscoveryLocation(p, profile) {
+    if (!String(p.id).startsWith("lh-") || !profile?.region) return true;
+    return Array.isArray(p.locations) && p.locations.includes(profile.region);
+  }
+  const api = { matchesDiscoveryLocation,
     ALL_CATS, VERDICT_LABEL, PHASE_LABEL, STAGES, NEED_MAP,
     todayStr, dayDiff, addDays, won,
     incomeLimit, getPhase, evaluate, rank,
