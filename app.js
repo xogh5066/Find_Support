@@ -214,7 +214,7 @@
   function updateLive() {
     const pr = buildProfile(wiz);
     const t = today();
-    const items = P.filter((p) => pr.cats.includes(p.category))
+    const items = P.filter((p) => pr.cats.includes(p.category) && E.matchesDiscoveryLocation(p, pr))
       .map((p) => ({ p, r: E.evaluate(p, pr, t) }))
       .filter((x) => x.r.phase !== "closed");
     const match = items.filter((x) => x.r.verdict === "match").length;
@@ -294,7 +294,7 @@
           ${p.needsReview ? '<span class="badge warn">원문 확인 필요</span>' : ""}
         </div>
         <div class="amount">💰 ${esc(p.amount)}</div>
-        ${p.id.startsWith("lh-") ? `<div class="period">공급 지역: ${esc(p.locationLabel || p.locations?.join(", ") || "원문 확인")} · 거주 자격은 원문 확인</div>` : ""}
+        ${/^(lh|bokjiro|gov24)-/.test(p.id) ? `<div class="period">${p.id.startsWith("lh-") ? "공급 지역" : "서비스 참고 지역"}: ${esc(p.locationLabel || p.locations?.join(", ") || "원문 확인")} · 거주 자격은 원문 확인</div>` : ""}
         <div class="period">📅 ${p.id.startsWith("lh-") ? `공고 기간 ${esc(p.applyStart || "미확인")} ~ ${esc(p.applyEnd || "미확인")} · 실제 접수 일정은 원문 확인` : `${esc(p.applyStart || "시작일 미확인")} ~ ${esc(p.applyEnd || (p.recurring ? "상시" : "마감일 미확인"))}${p.recurring ? " · 반복 모집" : ""}`}</div>
         ${r && pr ? `<p class="reason">💡 ${esc(r.reason)}</p>` : ""}
         <details>
@@ -332,10 +332,10 @@
     let items = P.filter((p) =>
       (exp.cat === "all" || p.category === exp.cat) &&
       (exp.prov === "all" || p.provider === exp.prov) &&
-      (!q || (p.name + " " + p.org).toLowerCase().includes(q))
+      E.matchesDiscoveryQuery(p, q)
     ).map((p) => ({ p, r: pr ? E.evaluate(p, pr, t) : null }));
 
-    if (pr && exp.fit) items = items.filter((x) => x.r.verdict !== "mismatch");
+    if (pr && exp.fit) items = items.filter((x) => x.r.verdict !== "mismatch" && E.matchesDiscoveryLocation(x.p, pr));
     items = pr
       ? E.rank(items)
       : items.sort((a, b) => (a.p.applyEnd || "9999").localeCompare(b.p.applyEnd || "9999"));
