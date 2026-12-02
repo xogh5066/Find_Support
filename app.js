@@ -72,10 +72,11 @@
   const numOrNull = (v) => (v === "" || v == null || isNaN(Number(v)) ? null : Number(v));
 
   /* ---------- 진단 상태 ---------- */
-  const wiz = {
+  const initialWizard = () => ({
     step: 0, need: null, status: null, grade: null, region: null, age: null,
     household: null, size: 1, income: null, employed: null, gpa: null
-  };
+  });
+  const wiz = initialWizard();
 
   function buildProfile(w) {
     return {
@@ -153,8 +154,8 @@
             ${chipGroup("household", HOUSEHOLD_CHIPS, wiz.household)}</div>
           <label class="field"><span>가구원 수</span>
             <input id="w-size" type="number" min="1" max="10" value="${wiz.size}"></label>
-          <label class="field"><span>월 가구 소득 <em>(원, 선택 · 정확하지 않아도 돼요)</em></span>
-            <input id="w-income" type="number" min="0" step="10000" value="${wiz.income ?? ""}"></label>`;
+          <label class="field"><span>월 가구 소득 <em>(만원, 선택 · 예: 120만원이면 120)</em></span>
+            <input id="w-income" type="number" min="0" step="0.0001" inputmode="decimal" value="${wiz.income == null || wiz.income === "" ? "" : Number(wiz.income) / 10000}"></label>`;
       case 4:
         return `
           <div class="field"><span>취업 여부 <em>(선택)</em></span>
@@ -191,7 +192,10 @@
     if (v("w-region") !== null) wiz.region = v("w-region") || null;
     if (v("w-age") !== null) wiz.age = v("w-age");
     if (v("w-size") !== null) wiz.size = v("w-size") || 1;
-    if (v("w-income") !== null) wiz.income = v("w-income");
+    if (v("w-income") !== null) {
+      const amount = numOrNull(v("w-income"));
+      wiz.income = amount !== null && Number.isFinite(amount) && amount >= 0 ? Math.round(amount * 10000) : null;
+    }
     if (v("w-gpa") !== null) wiz.gpa = v("w-gpa");
   }
 
@@ -913,6 +917,18 @@
       renderAll();
       $("#reco-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
       toast("맞춤 결과를 만들었어요");
+    });
+
+    $("#wiz-reset").addEventListener("click", () => {
+      if (!window.confirm("입력한 진단 답변과 저장된 맞춤 결과를 초기화할까요?")) return;
+      store(K.profile, null);
+      Object.assign(wiz, initialWizard());
+      pages.reco = 1;
+      $("#reco-list").replaceChildren();
+      renderWizard();
+      renderAll();
+      $("#wiz-body input")?.focus();
+      toast("진단 입력을 초기화했어요");
     });
 
     $("#restart").addEventListener("click", () => {
