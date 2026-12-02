@@ -881,3 +881,15 @@ body:has(#sf-program-dialog[open]){overflow:hidden}
 .sf-pages:not([hidden]){display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:20px;color:var(--muted);font-size:.875rem}
 .sf-pages button:disabled{opacity:.5;cursor:default}
 #reco-list,#ex-list{scroll-margin-top:72px}
+
+/* Align card actions while leaving the full title and description visible. */
+:is(#reco-wrap,#explore) .card > details {margin-block-start:auto;}
+:is(#reco-wrap,#explore) .card > details > summary {display:inline-flex;align-items:center;gap:6px;min-height:38px;}
+:is(#reco-wrap,#explore) .card > details > summary::after {content:"▾";line-height:1;}
+:is(#reco-wrap,#explore) .card > .card-foot {margin-top:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,auto);gap:8px;}
+:is(#reco-wrap,#explore) .card-foot > .btn {display:inline-flex;align-items:center;justify-content:center;min-height:36px;min-width:0;text-align:center;white-space:normal;padding-inline:4px;}
+:is(#reco-wrap,#explore) .card-foot > [data-fav] {grid-area:1/1;}
+:is(#reco-wrap,#explore) .card-foot > [data-alert] {grid-area:1/2;}
+:is(#reco-wrap,#explore) .card-foot > [data-ics] {grid-area:2/1;}
+:is(#reco-wrap,#explore) .card-foot > a {grid-area:2/2;}
+:is(#reco-wrap,#explore) .card-foot {grid-auto-rows:minmax(36px,auto);grid-template-rows:repeat(2,minmax(36px,auto));}
