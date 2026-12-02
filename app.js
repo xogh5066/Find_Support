@@ -359,7 +359,7 @@
       const pct = E.progress(done, p.docs.length);
       const changed = E.changedSince(fav, p);
       return `
-        <article class="track ${changed ? "changed" : ""}" style="--i:${i}">
+        <article class="track ${changed ? "changed" : ""}" data-result-stage="${esc(fav.stage || "")}" style="--i:${i}">
           <div class="track-head">
             <div>
               <span class="org">${esc(p.provider)} · ${esc(p.org)}</span>
@@ -378,7 +378,7 @@
               ${["결과대기", "선정", "탈락"].map((s) => `<option ${s === fav.stage ? "selected" : ""}>${esc(s)}</option>`).join("")}
             </select>
           </label>
-          <div class="progress" data-result-stage="${esc(fav.stage || "")}"><div class="bar" style="width:${pct}%"></div><span>서류 준비 ${pct}%</span></div>
+          <div class="progress"><div class="bar" style="width:${pct}%"></div><span>서류 준비 ${pct}%</span></div>
           <ul class="doc-list">
             ${p.docs.map((d, k) => `
               <li>
