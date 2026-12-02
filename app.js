@@ -301,7 +301,24 @@
         <details>
           <summary>자세히 보기</summary>
           <div class="detail">
-            ${r ? `<h4>대상 조건</h4><ul class="checks">${checks}</ul>` : ""}
+            ${(() => {
+              if (!/^(lh|bokjiro|gov24)-/.test(p.id)) return r ? `<h4>대상 조건</h4><ul class="checks">${checks}</ul>` : "";
+              const areas = [...new Set(Object.values(E.discoveryDistricts(p)).flat())];
+              const location = p.locationLabel || p.locations?.filter(x => x !== "전국").join(", ");
+              const label = p.id.startsWith("lh-") ? "공급 지역" : "서비스 참고 지역";
+              const regionalChecks = r?.checks.filter(c => c.key === "region" || c.key === "district") || [];
+              const matched = r?.checks.filter(c => c.key !== "source" && c.ok === true) || [];
+              const supplyMatch = pr?.region && p.locations?.includes(pr.region);
+              return `<h4>지역 정보 및 대상 조건</h4>
+                ${supplyMatch ? `<p><strong>✓ 선택 지역 일치</strong> · ${esc(pr.region)} (${label} 기준)</p>` : ""}
+                ${regionalChecks.length && regionalChecks.every(c => c.ok === true) ? `<p><strong>✓ 거주 자격 요건 충족</strong> · 공고에 명시된 지역 조건 기준</p>` : ""}
+                ${matched.length ? `<p><strong>확인된 자격 조건 ${matched.length}개 충족</strong> · 최종 신청 자격을 뜻하지 않아요.</p>` : ""}
+                <p><strong>${label}:</strong> ${esc(location || (p.id.startsWith("bokjiro-central-") ? "중앙부처 사업 · 세부 지역 원문 확인" : "공식 공고에서 확인"))}</p>
+                ${areas.length ? `<p><strong>탐색에 사용한 시·군·구:</strong> ${esc(areas.join(", "))}</p>` : ""}
+                <p>이 지역 정보는 검색·정렬에 사용하며, 신청자의 거주 자격을 뜻하지 않아요.</p>
+                ${r ? `<ul class="checks">${checks}</ul>` : ""}
+                ${p.needsReview ? `<p>신청자 거주 요건 등 전체 자격은 공식 공고에서 확인해 주세요.</p>` : ""}`;
+            })()}
             ${p.eligibilityText ? `<h4>원문 대상 요약</h4><p class="raw-text">${esc(p.eligibilityText)}</p>` : ""}
             <h4>필요 서류</h4>
             <ul class="docs">${p.docs.map((d) => `<li><b>${esc(d.name)}</b><small>${esc(d.how)}</small></li>`).join("")}</ul>
