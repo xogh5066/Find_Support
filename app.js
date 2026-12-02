@@ -206,6 +206,19 @@
     $("#live").textContent = `지금 조건 기준 · 가능성 높음 ${match}건 · 확인 필요 ${check}건`;
   }
 
+  const pages = { reco: 1, ex: 1 };
+  const PAGE_SIZE = 9;
+  function pageItems(key, items) {
+    const total = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+    const current = pages[key] = Math.max(1, Math.min(total, pages[key]));
+    const nav = $(`#${key}-pages`);
+    nav.hidden = total <= 1;
+    nav.innerHTML = total <= 1 ? "" : `
+      <button type="button" class="btn small" data-page-list="${key}" data-page-delta="-1" ${current === 1 ? 'disabled' : ''}>이전</button>
+      <span role="status">${current} / ${total} 페이지 · 총 ${items.length}건</span>
+      <button type="button" class="btn small" data-page-list="${key}" data-page-delta="1" ${current === total ? 'disabled' : ''}>다음</button>`;
+    return items.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
+  }
   function renderReco() {
     const pr = getProfile();
     const wrap = $("#reco-wrap");
@@ -217,8 +230,9 @@
     );
     const match = items.filter((x) => x.r.verdict === "match" && x.r.phase !== "closed").length;
     $("#reco-summary").textContent = `나에게 맞는 지원 ${match}건을 먼저 보여드려요`;
+    const visible = pageItems("reco", items);
     $("#reco-list").innerHTML = items.length
-      ? items.map((x, i) => cardHTML(x.p, x.r, i)).join("")
+      ? visible.map((x, i) => cardHTML(x.p, x.r, i)).join("")
       : emptyHTML("조건에 맞는 제도가 없어요", "관심 분야나 지역 조건을 넓혀 보세요.");
   }
 
@@ -310,8 +324,9 @@
       : items.sort((a, b) => (a.p.applyEnd || "9999").localeCompare(b.p.applyEnd || "9999"));
 
     $("#ex-count").textContent = `${items.length}건`;
+    const visible = pageItems("ex", items);
     $("#ex-list").innerHTML = items.length
-      ? items.map((x, i) => cardHTML(x.p, x.r, i)).join("")
+      ? visible.map((x, i) => cardHTML(x.p, x.r, i)).join("")
       : emptyHTML("결과가 없어요", "조건을 조금 넓혀 보세요.",
         '<button type="button" class="btn small" data-reset>필터 초기화</button>');
   }
@@ -479,7 +494,7 @@
 
     if (pr) {
       P.filter((p) => pr.cats.includes(p.category) && E.isOpening(p, t)).forEach((p) => {
-        items.push({ urgent: false, icon: "🆕", text: `신규 모집 시작: ${p.name}`, sub: `신청 시작일 ${p.applyStart}` });
+        items.push({ id: p.id, urgent: false, icon: "🆕", text: `신규 모집 시작: ${p.name}`, sub: `신청 시작일 ${p.applyStart}` });
       });
     }
 
@@ -496,7 +511,8 @@
     box.innerHTML = items.map((a) => `
       <div class="alert ${a.urgent ? "urgent" : ""}">
         <span class="icon">${a.icon}</span>
-        <div>${esc(a.text)}<small>${esc(a.sub)}</small></div>
+        <div class="alert-copy">${esc(a.text)}<small>${esc(a.sub)}</small></div>
+        ${a.id ? `<button type="button" class="btn small alert-detail" data-opening-id="${esc(a.id)}">자세히 보기</button>` : ""}
       </div>`).join("");
   }
 
@@ -892,6 +908,7 @@
         return renderWizard();
       }
       const { step: _step, ...answers } = wiz;
+      pages.reco = pages.ex = 1;
       store(K.profile, { ...answers, saved: true });
       renderAll();
       $("#reco-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -905,10 +922,10 @@
     });
 
     // 탐색 필터
-    $("#ex-q").addEventListener("input", (e) => { exp.q = e.target.value; renderExplore(); });
-    $("#ex-cat").addEventListener("change", (e) => { exp.cat = e.target.value; renderExplore(); });
-    $("#ex-prov").addEventListener("change", (e) => { exp.prov = e.target.value; renderExplore(); });
-    $("#ex-fit").addEventListener("change", (e) => { exp.fit = e.target.checked; renderExplore(); });
+    $("#ex-q").addEventListener("input", (e) => { exp.q = e.target.value; pages.ex = 1; renderExplore(); });
+    $("#ex-cat").addEventListener("change", (e) => { exp.cat = e.target.value; pages.ex = 1; renderExplore(); });
+    $("#ex-prov").addEventListener("change", (e) => { exp.prov = e.target.value; pages.ex = 1; renderExplore(); });
+    $("#ex-fit").addEventListener("change", (e) => { exp.fit = e.target.checked; pages.ex = 1; renderExplore(); });
 
     // 캘린더 이동
     $("#cal-prev").addEventListener("click", () => {
@@ -922,7 +939,7 @@
 
     // 도움말 질문
     $$("[data-help]").forEach((b) => b.addEventListener("click", () => {
-      $$("[data-help]").forEach((x) => x.classList.toggle("on", x === b));
+      $$("[data-help]").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); });
       answerHelp(b.dataset.help);
     }));
 
@@ -941,6 +958,24 @@
       const t = e.target;
       const hit = (sel) => t.closest(sel);
       let el;
+      if ((el = hit("[data-opening-id]"))) {
+        const p = findProgram(el.dataset.openingId);
+        if (!p) return;
+        const tpl = document.createElement("template");
+        const pr = getProfile();
+        tpl.innerHTML = cardHTML(p, pr ? E.evaluate(p, pr, today()) : null, 0);
+        document.dispatchEvent(new CustomEvent("sf:open-program", {detail: {card: tpl.content.firstElementChild, trigger: el}}));
+        return;
+      }
+      if ((el = hit("[data-page-list]"))) {
+        const {pageList: key, pageDelta: delta} = el.dataset;
+        pages[key] += Number(delta);
+        (key === "reco" ? renderReco : renderExplore)();
+        const list = $(`#${key}-list`);
+        list.focus({preventScroll:true});
+        list.scrollIntoView({block:"start",behavior:"instant"});
+        return;
+      }
       if ((el = hit("[data-fav]"))) return toggleFav(el.dataset.fav);
       if ((el = hit("[data-alert]"))) return toggleAlert(el.dataset.alert);
       if ((el = hit("[data-ics]"))) return downloadIcs(el.dataset.ics);
@@ -951,7 +986,7 @@
         return renderCalendar();
       }
       if ((el = hit("[data-reset]"))) {
-        exp.q = ""; exp.cat = "all"; exp.prov = "all"; exp.fit = false;
+        pages.ex = 1; exp.q = ""; exp.cat = "all"; exp.prov = "all"; exp.fit = false;
         $("#ex-q").value = ""; $("#ex-cat").value = "all"; $("#ex-prov").value = "all"; $("#ex-fit").checked = false;
         return renderExplore();
       }
