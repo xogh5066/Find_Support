@@ -7,7 +7,7 @@ const byId=new Map(P.map(p=>[p.id,p]));
 const clean=(s,n=300)=>typeof s==='string'?s.trim().slice(0,n):'';
 export function sanitize(body={}){
  const p=body.profile||{}, profile={};
- for(const k of ['need','status','region','household']) profile[k]=clean(p[k],35)||null;
+ for(const k of ['need','status','region','district','household']) profile[k]=clean(p[k],35)||null;
  for(const [k,max] of Object.entries({age:120,gpa:4.5,grade:12,size:30,income:1e9})) profile[k]=typeof p[k]==='number'&&Number.isFinite(p[k])&&p[k]>=0&&p[k]<=max?p[k]:null;
  profile.employed=typeof p.employed==='boolean'?p.employed:null;
  const memos=(Array.isArray(body.memos)?body.memos:[]).slice(0,11).map(s=>clean(s,500)).filter(Boolean).join('\n').slice(0,2000);
@@ -35,7 +35,7 @@ export async function advise(
     profile,
     memos,
     // AI가 실시간으로 불러온 공고 ID 목록도 참고해 추천할 수 있도록 전달
-    availablePrograms: evidence.map(({id,name,category,provider,regions,statuses,applyStart,applyEnd,minAge,maxAge,householdTypes,incomeLimits,minGpa,employment})=>({id,name,category,provider,regions,statuses,applyStart,applyEnd,minAge,maxAge,householdTypes,incomeLimits,minGpa,employment})),
+    availablePrograms: evidence.map(({id,name,category,provider,regions,residenceDistricts,locations,needsReview,statuses,applyStart,applyEnd,minAge,maxAge,householdTypes,incomeLimits,minGpa,employment})=>({id,name,category,provider,regions,residenceDistricts,locations,needsReview,statuses,applyStart,applyEnd,minAge,maxAge,householdTypes,incomeLimits,minGpa,employment})),
     response: { state: 'ok|question|not_found', programIds: ['공고 ID, 최대 3건'], question: '질문 하나 또는 빈 문자열', tips: [{programId:'추천 후보 ID', text:'근거 자료에 있는 내용으로 다음 행동을 쉬운 말 한 문장으로 설명'}] }
   });
   if (!['ok', 'question', 'not_found'].includes(a?.state)) throw Error('primary_format');
