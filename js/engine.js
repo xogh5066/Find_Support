@@ -1,286 +1,1069 @@
-/*
- * 자격 판정 · 마감 · 추천 · 도움말 로직 (화면과 분리된 순수 함수 모음)
- * 브라우저에서는 window.SF, Node에서는 module.exports 로 사용합니다.
- */
-(function (root) {
+(function () {
   "use strict";
 
-  const ALL_CATS = ["장학금", "주거지원", "긴급지원", "생활비 지원", "교통비 지원"];
+  const E = window.SF;
+  const P = window.PROGRAMS;
 
-  const VERDICT_LABEL = {
-    match: "가능성 높음",
-    check: "서류·정보 확인 필요",
-    mismatch: "조건 일부 불충족"
-  };
-  const VERDICT_ORDER = { match: 0, check: 1, mismatch: 2 };
-  const PHASE_LABEL = { open: "신청 중", upcoming: "신청 예정", closed: "마감", always: "상시 모집" };
-  const STAGES = ["관심등록", "서류준비", "신청완료", "결과대기", "선정", "탈락"];
-
-  // 진단 1단계 "필요한 지원" 선택지 → 카테고리
-  const NEED_MAP = {
-    "장학금": ["장학금"],
-    "주거": ["주거지원"],
-    "긴급": ["긴급지원"],
-    "생활비·교통비": ["생활비 지원", "교통비 지원"],
-    "모름": ALL_CATS
+  const K = {
+    profile: "sf2_profile",
+    fav: "sf2_fav",
+    check: "sf2_check",
+    alerts: "sf2_alerts",
+    survey: "sf2_survey",
+    notified: "sf2_notified",
+    memos: "sf2_memos"
   };
 
+  const STATUS_OPTIONS = ["고등학생", "대학생", "대학원생", "휴학생", "졸업·취업준비"];
+  const REGION_OPTIONS = [
+    "서울", "부산", "대구", "인천", "광주", "대전", "울산", "세종",
+    "경기", "강원", "충북", "충남", "전북", "전남", "경북", "경남", "제주"
+  ];
+  const DISTRICTS = E.DISTRICTS;
+  const PROVIDERS = ["중앙정부", "지자체", "학교", "재단", "민간기관"];
+  const NEED_CHIPS = [
+    ["장학금", "🎓 장학금"], ["주거", "🏠 주거지원"], ["긴급", "🆘 긴급지원"],
+    ["생활비·교통비", "🚌 생활비·교통비"], ["모름", "🤔 아직 모르겠음"]
+  ];
+  const HOUSEHOLD_CHIPS = [
+    ["1인 가구", "1인 가구"], ["가족과 동거", "가족과 동거"], ["한부모 가정", "한부모 가정"], ["기타", "기타"]
+  ];
+  const EMP_CHIPS = [["미취업", "미취업"], ["취업 중", "취업 중"]];
+  const STEP_TITLES = [
+    "지금 가장 필요한 지원은 무엇인가요?",
+    "재학(신분) 상태를 알려주세요",
+    "어디에 살고 계신가요?",
+    "가구 상황을 알려주세요",
+    "마지막으로, 선택 입력이에요"
+  ];
+  const VERDICT_CLASS = { match: "ok", check: "warn", mismatch: "bad" };
+  const CARD_CLASS = { match: "match", check: "check", mismatch: "mismatch" };
+  const SURVEY_LABEL = {
+    unaware: "처음 알았다",
+    gave_up: "알았지만 포기",
+    skipped: "알았지만 안 함",
+    applied: "신청했다"
+  };
+
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => Array.from(document.querySelectorAll(s));
   const pad = (n) => String(n).padStart(2, "0");
-  const toDateStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  const todayStr = () => toDateStr(new Date());
-  // to - from (일수)
-  const dayDiff = (from, to) =>
-    Math.round((new Date(to + "T00:00:00") - new Date(from + "T00:00:00")) / 86400000);
-  const addDays = (s, n) => {
-    const d = new Date(s + "T00:00:00");
-    d.setDate(d.getDate() + n);
-    return toDateStr(d);
-  };
-  const won = (n) => (n == null ? "-" : Number(n).toLocaleString("ko-KR") + "원");
-  const isUnknown = (v) => v === null || v === undefined || v === "" || (typeof v === "number" && isNaN(v));
+  const today = () => E.todayStr();
 
-  function incomeLimit(p, size) {
-    if (!p.incomeLimits) return null;
-    const a = p.incomeLimits;
-    if (size <= a.length) return a[size - 1];
-    return a[a.length - 1] + (size - a.length) * (p.extraPerMember || 0);
+  function load(key, fallback) {
+    try {
+      const v = JSON.parse(localStorage.getItem(key));
+      return v == null ? fallback : v;
+    } catch (e) {
+      return fallback;
+    }
   }
-
-  function getPhase(p, today) {
-    if (!p.applyEnd) return "always";
-    if (p.applyStart && today < p.applyStart) return "upcoming";
-    if (today > p.applyEnd) return "closed";
-    return "open";
+  function store(key, value) {
+    localStorage.setItem(key, JSON.stringify(value));
   }
+  const esc = (s) =>
+    String(s).replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+  const findProgram = (id) => P.find((p) => p.id === id);
+  const favs = () => load(K.fav, {});
+  const alertIds = () => load(K.alerts, []);
+  const checksStore = () => load(K.check, {});
+  const dl = (l) => (l === 0 ? "오늘" : `D-${l}`);
+  const numOrNull = (v) => (v === "" || v == null || isNaN(Number(v)) ? null : Number(v));
 
-  /**
-   * 한 제도에 대해 사용자 정보를 판정한다.
-   * 판정 우선순위: 하나라도 불충족 → mismatch, 정보 부족 → check, 모두 충족 → match
-   */
-  function evaluate(p, pr, today) {
-    pr = pr || {};
-    const checks = [];
-    const push = (key, label, value, ok, okText, failText, unknownText) => {
-      if (isUnknown(value)) {
-        checks.push({ key, label, ok: null, detail: unknownText });
-      } else {
-        checks.push({ key, label, ok: !!ok, detail: ok ? okText : failText });
-      }
-    };
+  /* ---------- 진단 상태 ---------- */
+  const initialWizard = () => ({
+    step: 0, need: null, status: null, grade: null, region: null, district: null, age: null,
+    household: null, size: 1, income: null, employed: null, gpa: null
+  });
+  const wiz = initialWizard();
 
-    // 자격 규칙이 없는 항목(공공데이터 원본 등)은 해당 항목을 건너뛴다
-    if (p.statuses) {
-      push("status", "신분", pr.status,
-        p.statuses.includes(pr.status), `${pr.status} 대상`,
-        `대상: ${p.statuses.join(", ")}`, "재학 상태를 입력하면 확인됩니다");
-    }
-
-    if (p.regions) {
-      push("region", "거주지", pr.region,
-        p.regions.includes("전국") || p.regions.includes(pr.region),
-        p.regions.includes("전국") ? "전국 대상" : `${pr.region} 대상`,
-        `대상 지역: ${p.regions.join(", ")}`, "거주 지역을 입력하면 확인됩니다");
-    }
-
-    const allowedDistricts = p.residenceDistricts?.[pr.region];
-    if (allowedDistricts?.length) {
-      push("district", "거주 시·군·구", pr.district,
-        allowedDistricts.includes(pr.district), `${pr.district} 거주 조건 충족`,
-        `대상 시·군·구: ${allowedDistricts.join(", ")}`, "거주 시·군·구를 선택하면 확인할 수 있어요");
-    }
-
-    // 원문 검수가 끝나지 않은 항목은 항상 '확인 필요'로 표시
-    if (p.needsReview) {
-      checks.push({ key: "source", label: "공고 원문", ok: null, detail: "대상 조건은 공고 원문에서 확인해야 해요" });
-    }
-
-    if (p.minAge != null || p.maxAge != null) {
-      const lo = p.minAge != null ? p.minAge : 0;
-      const hi = p.maxAge != null ? p.maxAge : 999;
-      push("age", "나이", pr.age,
-        pr.age >= lo && pr.age <= hi, "나이 조건 충족",
-        `대상 나이: ${lo}~${hi}세`, "나이를 입력하면 확인됩니다");
-    }
-
-    if (p.grades) {
-      push("grade", "학년", pr.grade,
-        p.grades.includes(pr.grade), `${pr.grade}학년 대상`,
-        `대상 학년: ${p.grades.join(", ")}학년`, "학년을 입력하면 확인됩니다");
-    }
-
-    if (p.employment === "unemployed") {
-      push("employment", "취업 여부", pr.employed,
-        pr.employed === false, "미취업 조건 충족",
-        "취업 중이면 대상이 아닙니다", "취업 여부를 입력하면 확인됩니다");
-    }
-
-    if (p.householdTypes) {
-      push("household", "가구 유형", pr.household,
-        p.householdTypes.includes(pr.household), "가구 유형 조건 충족",
-        `대상 가구: ${p.householdTypes.join(", ")}`, "가구 상황을 입력하면 확인됩니다");
-    }
-
-    if (p.minGpa != null) {
-      push("gpa", "학점", pr.gpa,
-        pr.gpa >= p.minGpa, `학점 기준 충족`,
-        `기준 학점: ${p.minGpa} 이상`, "학점을 입력하면 확인됩니다");
-    }
-
-    const limit = incomeLimit(p, pr.size || 1);
-    if (limit != null) {
-      push("income", "소득", pr.income,
-        pr.income <= limit, `월 ${won(limit)} 이하 충족`,
-        `기준: 월 ${won(limit)} 이하 (입력 ${won(pr.income)})`,
-        `기준: 월 ${won(limit)} 이하 · 소득을 입력하면 확인됩니다`);
-    }
-
-    const fails = checks.filter((c) => c.ok === false);
-    const unknown = checks.filter((c) => c.ok === null);
-    const verdict = fails.length ? "mismatch" : unknown.length ? "check" : "match";
-    const passes = checks.filter((c) => c.ok === true).map((c) => c.detail);
-
-    const reason = fails.length
-      ? `${fails.map((c) => c.label).join(", ")} 조건이 맞지 않아요`
-      : passes.length
-        ? passes.join(" · ")
-        : p.needsReview ? "신청 자격은 공식 공고에서 확인해 주세요" : "입력한 정보로 확인할 조건이 없어요";
-
+  function buildProfile(w) {
     return {
-      verdict,
-      label: VERDICT_LABEL[verdict],
-      checks,
-      reason,
-      phase: getPhase(p, today),
-      dday: p.applyEnd ? dayDiff(today, p.applyEnd) : null
+      cats: E.NEED_MAP[w.need] || E.NEED_MAP["모름"],
+      status: w.status || null,
+      grade: numOrNull(w.grade),
+      region: w.region || null,
+      district: (DISTRICTS[w.region] || []).includes(w.district) ? w.district : null,
+      age: numOrNull(w.age),
+      household: w.household || null,
+      size: Math.max(1, numOrNull(w.size) || 1),
+      income: numOrNull(w.income),
+      gpa: numOrNull(w.gpa),
+      employed: w.employed === "미취업" ? false : w.employed === "취업 중" ? true : null
     };
   }
 
-  // 추천 정렬: 마감 제외 → 판정 순서 → 마감일 빠른 순
-  function rank(items) {
-    return items.slice().sort((a, b) =>
-      (a.r.phase === "closed") - (b.r.phase === "closed") ||
-      VERDICT_ORDER[a.r.verdict] - VERDICT_ORDER[b.r.verdict] ||
-      (a.p.applyEnd || "9999-12-31").localeCompare(b.p.applyEnd || "9999-12-31")
+  function getProfile() {
+    const raw = load(K.profile, null);
+    return raw && raw.saved ? buildProfile(raw) : null;
+  }
+
+  /* ---------- 공통 UI ---------- */
+  let toastTimer = null;
+  function toast(msg) {
+    const el = $("#toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+  }
+
+  function emptyHTML(title, desc, action) {
+    return `<div class="empty">
+      <strong>${esc(title)}</strong>
+      <p>${esc(desc)}</p>
+      ${action || ""}
+    </div>`;
+  }
+
+  /* ---------- 진단 마법사 ---------- */
+  function chipGroup(field, items, selected) {
+    return `<div class="chips">${items.map(([v, label]) => `
+      <label class="chip">
+        <input type="radio" name="${field}" value="${esc(v)}" ${selected === v ? "checked" : ""}>
+        <span>${esc(label)}</span>
+      </label>`).join("")}</div>`;
+  }
+
+  function selectHTML(id, options, selected, placeholder) {
+    return `<select id="${id}">
+      <option value="">${esc(placeholder)}</option>
+      ${options.map((o) => `<option value="${esc(o)}" ${String(selected) === o ? "selected" : ""}>${esc(o)}</option>`).join("")}
+    </select>`;
+  }
+
+  function districtHTML() {
+    const html = selectHTML("w-district", DISTRICTS[wiz.region] || [], wiz.district, wiz.region ? "시·군·구 선택" : "시·도를 먼저 선택하세요");
+    return wiz.region ? html : html.replace("<select", "<select disabled");
+  }
+  function stepHTML(s) {
+    switch (s) {
+      case 0:
+        return chipGroup("need", NEED_CHIPS, wiz.need);
+      case 1:
+        return `
+          <label class="field"><span>재학 · 신분 상태 <b class="req">*</b></span>
+            ${selectHTML("w-status", STATUS_OPTIONS, wiz.status, "선택해 주세요")}</label>
+          <label class="field"><span>학년 <em>(선택)</em></span>
+            ${selectHTML("w-grade", ["1", "2", "3", "4", "5", "6"], wiz.grade, "선택 안 함")}</label>`;
+      case 2:
+        return `
+          <div class="region-grid">
+            <label class="field"><span>시·도 <b class="req">*</b></span>${selectHTML("w-region", REGION_OPTIONS, wiz.region, "시·도 선택")}</label>
+            <label class="field"><span>시·군·구 <em>(선택)</em></span><span id="district-slot">${districtHTML()}</span></label>
+          </div>
+          <label class="field"><span>나이 <em>(선택)</em></span>
+            <input id="w-age" type="number" min="15" max="80" value="${wiz.age ?? ""}"></label>`;
+      case 3:
+        return `
+          <div class="field"><span>가구 상황 <em>(선택)</em></span>
+            ${chipGroup("household", HOUSEHOLD_CHIPS, wiz.household)}</div>
+          <label class="field"><span>가구원 수</span>
+            <input id="w-size" type="number" min="1" max="10" value="${wiz.size}"></label>
+          <label class="field"><span>월 가구 소득 <em>(만원, 선택 · 예: 120만원이면 120)</em></span>
+            <input id="w-income" type="number" min="0" step="0.0001" inputmode="decimal" value="${wiz.income == null || wiz.income === "" ? "" : Number(wiz.income) / 10000}"></label>`;
+      case 4:
+        return `
+          <div class="field"><span>취업 여부 <em>(선택)</em></span>
+            ${chipGroup("employed", EMP_CHIPS, wiz.employed)}</div>
+          <label class="field"><span>학점 <em>(4.5 만점, 선택)</em></span>
+            <input id="w-gpa" type="number" min="0" max="4.5" step="0.01" value="${wiz.gpa ?? ""}"></label>`;
+    }
+    return "";
+  }
+
+  function renderWizard() {
+    const last = STEP_TITLES.length - 1;
+    $("#wiz-title").textContent = STEP_TITLES[wiz.step];
+    const body = $("#wiz-body");
+    body.innerHTML = stepHTML(wiz.step);
+    body.classList.remove("step-in");
+    void body.offsetWidth; // 애니메이션 재시작
+    body.classList.add("step-in");
+    $("#wiz-bar").style.width = `${(wiz.step / last) * 100}%`;
+    $("#wiz-count").textContent = `${wiz.step + 1} / ${last + 1}`;
+    $("#wiz-prev").hidden = wiz.step === 0;
+    $("#wiz-next").textContent = wiz.step === last ? "결과 보기" : "다음";
+    updateLive();
+  }
+
+  // 현재 화면의 입력값을 wiz 상태에 반영
+  function readStepInputs() {
+    const v = (id) => {
+      const el = document.getElementById(id);
+      return el ? el.value : null;
+    };
+    if (v("w-status") !== null) wiz.status = v("w-status") || null;
+    if (v("w-grade") !== null) wiz.grade = v("w-grade") || null;
+    if (v("w-region") !== null) {
+      const region = v("w-region") || null;
+      wiz.district = region === wiz.region && (DISTRICTS[region] || []).includes(v("w-district")) ? v("w-district") : null;
+      wiz.region = region;
+    }
+    if (v("w-age") !== null) wiz.age = v("w-age");
+    if (v("w-size") !== null) wiz.size = v("w-size") || 1;
+    if (v("w-income") !== null) {
+      const amount = numOrNull(v("w-income"));
+      wiz.income = amount !== null && Number.isFinite(amount) && amount >= 0 ? Math.round(amount * 10000) : null;
+    }
+    if (v("w-gpa") !== null) wiz.gpa = v("w-gpa");
+  }
+
+  function updateLive() {
+    const pr = buildProfile(wiz);
+    const t = today();
+    const items = P.filter((p) => pr.cats.includes(p.category) && E.matchesDiscoveryLocation(p, pr))
+      .map((p) => ({ p, r: E.evaluate(p, pr, t) }))
+      .filter((x) => x.r.phase !== "closed");
+    const match = items.filter((x) => x.r.verdict === "match").length;
+    const check = items.filter((x) => x.r.verdict === "check").length;
+    $("#live").textContent = `지금 조건 기준 · 가능성 높음 ${match}건 · 확인 필요 ${check}건`;
+  }
+
+  const pages = { reco: 1, ex: 1 };
+  const PAGE_SIZE = 9;
+  function pageItems(key, items) {
+    const total = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+    const current = pages[key] = Math.max(1, Math.min(total, pages[key]));
+    const nav = $(`#${key}-pages`);
+    nav.hidden = total <= 1;
+    nav.innerHTML = total <= 1 ? "" : `
+      <button type="button" class="btn small" data-page-list="${key}" data-page-delta="-1" ${current === 1 ? 'disabled' : ''}>이전</button>
+      <span role="status">${current} / ${total} 페이지 · 총 ${items.length}건</span>
+      <button type="button" class="btn small" data-page-list="${key}" data-page-delta="1" ${current === total ? 'disabled' : ''}>다음</button>`;
+    return items.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
+  }
+  function renderReco() {
+    const pr = getProfile();
+    const wrap = $("#reco-wrap");
+    wrap.hidden = !pr;
+    if (!pr) return;
+    const t = today();
+    const items = E.rank(
+      P.filter((p) => pr.cats.includes(p.category) && E.matchesDiscoveryLocation(p, pr)).map((p) => ({ p, r: E.evaluate(p, pr, t) }))
     );
+    items.sort((a,b)=>(a.r.phase === "closed")-(b.r.phase === "closed") || (a.r.verdict === "mismatch")-(b.r.verdict === "mismatch") || E.locationOrder(a.p,pr)-E.locationOrder(b.p,pr));
+    const match = items.filter((x) => x.r.verdict === "match" && x.r.phase !== "closed").length;
+    $("#reco-summary").textContent = `가능성 높음 ${match}건 · 전체 ${items.length}건`;
+    const visible = pageItems("reco", items);
+    $("#reco-list").innerHTML = items.length
+      ? visible.map((x, i) => cardHTML(x.p, x.r, i)).join("")
+      : emptyHTML("조건에 맞는 제도가 없어요", "관심 분야나 지역 조건을 넓혀 보세요.");
   }
 
-  // 마감까지 남은 일수 (마감 없으면 null, 지났으면 음수)
-  function deadlineLeft(p, today) {
-    return p.applyEnd ? dayDiff(today, p.applyEnd) : null;
-  }
+  /* ---------- 카드 ---------- */
+  function cardHTML(p, r, i) {
+    const pr = getProfile();
+    const t = today();
+    const phase = E.getPhase(p, t);
+    const left = E.deadlineLeft(p, t);
+    const isFav = !!favs()[p.id];
+    const isAlert = alertIds().includes(p.id);
+    const canAlert = !!p.applyEnd && phase !== "closed";
+    const recent = p.updatedAt && E.dayDiff(p.updatedAt, t) <= 14;
 
-  // 신규 모집 시작 여부: 시작일이 3일 전 ~ 7일 후
-  function isOpening(p, today) {
-    if (!p.applyStart) return false;
-    const diff = dayDiff(today, p.applyStart);
-    return diff >= -3 && diff <= 7;
-  }
-
-  // 공고 정보가 즐겨찾기 저장 이후 바뀌었는지
-  function changedSince(fav, p) {
-    return !!(fav && fav.seenUpdatedAt && p.updatedAt > fav.seenUpdatedAt);
-  }
-
-  function progress(done, total) {
-    return total ? Math.round((done / total) * 100) : 0;
-  }
-
-  /* ---------- 질문형 도움말 ---------- */
-
-  // "나는 뭐부터 해야 하나요?"
-  function answerNextSteps(pr, programs, today) {
-    if (!pr) {
-      return { text: "먼저 '맞춤 진단'을 완료하면 맞춤 순서를 알려드릴게요.", steps: [] };
+    const verdict = r && pr ? `<span class="badge ${VERDICT_CLASS[r.verdict]}">${esc(r.label)}</span>` : "";
+    let dday = "";
+    if (phase === "open") {
+      dday = `<span class="badge dday ${left <= 3 ? "pulse" : ""}">${left === 0 ? "오늘 마감" : `마감 D-${left}`}</span>`;
+    } else if (phase === "upcoming") {
+      dday = `<span class="badge">신청 시작 D-${E.dayDiff(t, p.applyStart)}</span>`;
     }
-    const items = programs
-      .filter((p) => pr.cats.includes(p.category))
-      .map((p) => ({ p, r: evaluate(p, pr, today) }))
-      .filter((x) => x.r.phase !== "closed" && x.r.verdict !== "mismatch");
-    const best = rank(items)[0];
-    if (!best) {
-      return { text: "지금 조건에 맞는 제도가 없어요. 관심 분야나 지역 조건을 넓혀 보세요.", steps: [] };
-    }
-    const { p } = best;
-    return {
-      text: `가장 먼저 볼 제도는 "${p.name}"입니다.`,
-      steps: [
-        `자격 확인: '자세히 보기'의 대상 조건을 읽고 본인 상황과 비교하세요.`,
-        `서류 준비: ${p.docs.map((d) => d.name).join(", ")}`,
-        `접수: ${p.channel}`,
-        `마감: ${p.applyEnd ? p.applyEnd : "상시 모집"}`
-      ]
-    };
+
+    const checks = r ? r.checks.map((c) => {
+      const cls = c.ok === true ? "ok" : c.ok === false ? "bad" : "warn";
+      const mark = c.ok === true ? "✓" : c.ok === false ? "✕" : "?";
+      return `<li class="${cls}"><span class="mark">${mark}</span>
+        <div>${esc(c.label)}<small>${esc(c.detail)}</small></div></li>`;
+    }).join("") : "";
+
+    const cardCls = r ? CARD_CLASS[r.verdict] : "";
+    return `
+      <article class="card ${cardCls} ${phase === "closed" ? "closed" : ""}" style="--i:${i}">
+        <div class="card-top">
+          <span class="org">${esc(p.provider)} · ${esc(p.org)}</span>
+          ${recent ? '<span class="badge new">최근 변경</span>' : ""}
+        </div>
+        <h3>${esc(p.name)}</h3>
+        <div class="badges">
+          ${verdict}
+          <span class="badge">${esc(p.category)}</span>
+          <span class="badge">${E.PHASE_LABEL[phase]}</span>
+          ${dday}
+          ${p.needsReview ? '<span class="badge warn">원문 확인 필요</span>' : ""}
+        </div>
+        <div class="amount">💰 ${esc(p.amount)}</div>
+        ${/^(lh|bokjiro|gov24)-/.test(p.id) ? `<div class="period">${p.id.startsWith("lh-") ? "공급 지역" : "서비스 참고 지역"}: ${esc(p.locationLabel || p.locations?.join(", ") || "원문 확인")} · 거주 자격은 원문 확인</div>` : ""}
+        <div class="period">📅 ${p.id.startsWith("lh-") ? `공고 기간 ${esc(p.applyStart || "미확인")} ~ ${esc(p.applyEnd || "미확인")} · 실제 접수 일정은 원문 확인` : `${esc(p.applyStart || "시작일 미확인")} ~ ${esc(p.applyEnd || (p.recurring ? "상시" : "마감일 미확인"))}${p.recurring ? " · 반복 모집" : ""}`}</div>
+        ${r && pr ? `<p class="reason">💡 ${esc(r.reason)}</p>` : ""}
+        <details>
+          <summary>자세히 보기</summary>
+          <div class="detail">
+            ${(() => {
+              if (!/^(lh|bokjiro|gov24)-/.test(p.id)) return r ? `<h4>대상 조건</h4><ul class="checks">${checks}</ul>` : "";
+              const areas = [...new Set(Object.values(E.discoveryDistricts(p)).flat())];
+              const location = p.locationLabel || p.locations?.filter(x => x !== "전국").join(", ");
+              const label = p.id.startsWith("lh-") ? "공급 지역" : "서비스 참고 지역";
+              const regionalChecks = r?.checks.filter(c => c.key === "region" || c.key === "district") || [];
+              const matched = r?.checks.filter(c => c.key !== "source" && c.ok === true) || [];
+              const supplyMatch = pr?.region && p.locations?.includes(pr.region);
+              return `<h4>지역 정보 및 대상 조건</h4>
+                ${supplyMatch ? `<p><strong>✓ 선택 지역 일치</strong> · ${esc(pr.region)} (${label} 기준)</p>` : ""}
+                ${regionalChecks.length && regionalChecks.every(c => c.ok === true) ? `<p><strong>✓ 거주 자격 요건 충족</strong> · 공고에 명시된 지역 조건 기준</p>` : ""}
+                ${matched.length ? `<p><strong>확인된 자격 조건 ${matched.length}개 충족</strong> · 최종 신청 자격을 뜻하지 않아요.</p>` : ""}
+                <p><strong>${label}:</strong> ${esc(location || (p.id.startsWith("bokjiro-central-") ? "중앙부처 사업 · 세부 지역 원문 확인" : "공식 공고에서 확인"))}</p>
+                ${areas.length ? `<p><strong>탐색에 사용한 시·군·구:</strong> ${esc(areas.join(", "))}</p>` : ""}
+                <p>이 지역 정보는 검색·정렬에 사용하며, 신청자의 거주 자격을 뜻하지 않아요.</p>
+                ${r ? `<ul class="checks">${checks}</ul>` : ""}
+                ${p.needsReview ? `<p>신청자 거주 요건 등 전체 자격은 공식 공고에서 확인해 주세요.</p>` : ""}`;
+            })()}
+            ${p.eligibilityText ? `<h4>원문 대상 요약</h4><p class="raw-text">${esc(p.eligibilityText)}</p>` : ""}
+            <h4>필요 서류</h4>
+            <ul class="docs">${p.docs.map((d) => `<li><b>${esc(d.name)}</b><small>${esc(d.how)}</small></li>`).join("")}</ul>
+            <h4>신청 경로</h4>
+            <p>접수처: ${esc(p.channel)}<br>심사: ${esc(p.reviewer)}</p>
+            <h4>실제 신청 순서</h4>
+            <ol class="steps">${p.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
+            <h4>자주 탈락하는 이유</h4>
+            <ul class="reject">${p.rejectReasons.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>
+            <p class="source">출처: ${esc(p.source || p.org)}${p.updatedAt ? ` · 공고 업데이트 ${esc(p.updatedAt)}` : ""}${p.url ? ` · <a href="${esc(p.url)}" target="_blank" rel="noopener">공고 원문</a>` : ""}</p>
+          </div>
+        </details>
+        <div class="card-foot">
+          <button type="button" class="btn small ${isFav ? "on" : ""}" data-fav="${esc(p.id)}">${isFav ? "★ 저장됨" : "☆ 즐겨찾기"}</button>
+          ${canAlert ? `<button type="button" class="btn small ${isAlert ? "on" : ""}" data-alert="${esc(p.id)}">${isAlert ? "🔔 알림 끄기" : "🔔 마감 알림"}</button>` : ""}
+          ${p.applyEnd ? `<button type="button" class="btn small" data-ics="${esc(p.id)}">📅 캘린더</button>` : ""}
+          ${p.url ? `<a class="btn small" href="${esc(p.url)}" target="_blank" rel="noopener">공식 페이지 ↗</a>` : ""}
+        </div>
+      </article>`;
   }
 
-  // "이 소득이면 신청 가능해요?"
-  function answerIncome(pr, programs) {
-    if (!pr || pr.income == null) {
-      return { text: "월 가구 소득을 입력하면 소득 기준이 있는 제도별로 확인해 드릴게요.", rows: [] };
+  /* ---------- 탐색 ---------- */
+  const exp = { q: "", cat: "all", prov: "all", fit: false };
+
+  function renderExplore() {
+    const pr = getProfile();
+    const t = today();
+    const q = exp.q.trim().toLowerCase();
+    let items = P.filter((p) =>
+      (exp.cat === "all" || p.category === exp.cat) &&
+      (exp.prov === "all" || p.provider === exp.prov) &&
+      E.matchesDiscoveryQuery(p, q)
+    ).map((p) => ({ p, r: pr ? E.evaluate(p, pr, t) : null }));
+
+    if (pr && exp.fit) items = items.filter((x) => x.r.verdict !== "mismatch" && E.matchesDiscoveryLocation(x.p, pr));
+    items = pr
+      ? E.rank(items)
+      : items.sort((a, b) => (a.p.applyEnd || "9999").localeCompare(b.p.applyEnd || "9999"));
+
+    $("#ex-count").textContent = `${items.length}건`;
+    const visible = pageItems("ex", items);
+    $("#ex-list").innerHTML = items.length
+      ? visible.map((x, i) => cardHTML(x.p, x.r, i)).join("")
+      : emptyHTML("결과가 없어요", "조건을 조금 넓혀 보세요.",
+        '<button type="button" class="btn small" data-reset>필터 초기화</button>');
+  }
+
+  /* ---------- 내 지원 (즐겨찾기 · 서류 · 진행) ---------- */
+  const cmp = new Set();
+
+  function renderMine() {
+    const f = favs();
+    const ids = Object.keys(f).filter((id) => findProgram(id));
+    const list = $("#mine-list");
+    if (!ids.length) {
+      list.innerHTML = emptyHTML(
+        "아직 저장한 지원이 없어요",
+        "카드의 ☆ 즐겨찾기를 누르면 여기서 서류 준비와 진행 상황을 관리할 수 있어요."
+      );
+      $("#compare").hidden = true;
+      return;
     }
-    const rows = programs
-      .filter((p) => incomeLimit(p, pr.size || 1) != null && pr.cats.includes(p.category))
-      .map((p) => {
-        const lim = incomeLimit(p, pr.size || 1);
-        return { name: p.name, ok: pr.income <= lim, detail: `기준 월 ${won(lim)} 이하 (입력 ${won(pr.income)})` };
+    const c = checksStore();
+    list.innerHTML = ids.map((id, i) => {
+      const p = findProgram(id);
+      const fav = f[id];
+      const checked = c[id] || p.docs.map(() => false);
+      const done = checked.filter(Boolean).length;
+      const pct = E.progress(done, p.docs.length);
+      const changed = E.changedSince(fav, p);
+      return `
+        <article class="track ${changed ? "changed" : ""}" data-result-stage="${esc(fav.stage || "")}" style="--i:${i}">
+          <div class="track-head">
+            <div>
+              <span class="org">${esc(p.provider)} · ${esc(p.org)}</span>
+              <h3>${esc(p.name)}</h3>
+            </div>
+            <div class="track-actions">
+              <label class="cmp"><input type="checkbox" data-cmp="${esc(id)}" ${cmp.has(id) ? "checked" : ""}> 비교</label>
+              <button type="button" class="btn small" data-remove="${esc(id)}">삭제</button>
+            </div>
+          </div>
+          ${changed ? `<div class="change-note">🔄 공고 정보가 ${esc(p.updatedAt)}에 바뀌었어요. 조건을 다시 확인하세요.
+            <button type="button" class="btn small" data-ack="${esc(id)}">확인함</button></div>` : ""}
+          <label class="stage-row">진행 단계
+            <select data-stage="${esc(id)}">
+              ${!["결과대기", "선정", "탈락"].includes(fav.stage) ? '<option value="" disabled selected>선택해 주세요</option>' : ""}
+              ${["결과대기", "선정", "탈락"].map((s) => `<option ${s === fav.stage ? "selected" : ""}>${esc(s)}</option>`).join("")}
+            </select>
+          </label>
+          <div class="progress"><div class="bar" style="width:${pct}%"></div><span>서류 준비 ${pct}%</span></div>
+          <ul class="doc-list">
+            ${p.docs.map((d, k) => `
+              <li>
+                <label class="doc">
+                  <input type="checkbox" data-doc="${esc(id)}" data-idx="${k}" ${checked[k] ? "checked" : ""}>
+                  <span class="tick"></span>
+                  <span><b>${esc(d.name)}</b><small>${esc(d.how)}</small></span>
+                </label>
+              </li>`).join("")}
+          </ul>
+          <div class="deadline-note">${p.applyEnd ? `마감 ${esc(p.applyEnd)}` : "상시 모집"}</div>
+        </article>`;
+    }).join("");
+    renderCompare(ids);
+  }
+
+  function renderCompare(ids) {
+    const box = $("#compare");
+    const sel = ids.filter((id) => cmp.has(id)).slice(0, 3).map(findProgram);
+    if (sel.length < 2) {
+      box.hidden = true;
+      box.innerHTML = "";
+      return;
+    }
+    const row = (label, fn) =>
+      `<tr><th>${label}</th>${sel.map((p) => `<td>${fn(p)}</td>`).join("")}</tr>`;
+    box.hidden = false;
+    box.innerHTML = `
+      <h3>지원사업 비교 <small>(최대 3개)</small></h3>
+      <div class="table-wrap"><table class="compare">
+        <thead><tr><th></th>${sel.map((p) => `<th>${esc(p.name)}</th>`).join("")}</tr></thead>
+        <tbody>
+          ${row("구분", (p) => esc(p.provider))}
+          ${row("지원 금액", (p) => esc(p.amount))}
+          ${row("신청 기간", (p) => `${esc(p.applyStart || "상시")} ~ ${esc(p.applyEnd || "상시")}`)}
+          ${row("필요 서류", (p) => p.docs.map((d) => esc(d.name)).join(", "))}
+          ${row("접수처", (p) => esc(p.channel))}
+          ${row("자주 탈락하는 이유", (p) => p.rejectReasons.map(esc).join(", "))}
+        </tbody>
+      </table></div>`;
+  }
+
+  /* ---------- 일정 (캘린더) ---------- */
+  const calendarInitialDay = today();
+  const [calendarYear, calendarMonth] = calendarInitialDay.split("-").map(Number);
+  const cal = { y: calendarYear, m: calendarMonth - 1, sel: calendarInitialDay };
+
+  function renderCalendar() {
+    const first = new Date(cal.y, cal.m, 1);
+    const days = new Date(cal.y, cal.m + 1, 0).getDate();
+    const t = today();
+    const favMap = favs();
+    $("#cal-title").textContent = `${cal.y}년 ${cal.m + 1}월`;
+
+    const byDay = {};
+    P.forEach((p) => {
+      if (!p.applyEnd) return;
+      (byDay[p.applyEnd] = byDay[p.applyEnd] || []).push(p);
+    });
+
+    let html = ["일", "월", "화", "수", "목", "금", "토"].map((d) => `<div class="dow">${d}</div>`).join("");
+    for (let i = 0; i < first.getDay(); i++) html += '<div class="day blank"></div>';
+    for (let d = 1; d <= days; d++) {
+      const key = `${cal.y}-${pad(cal.m + 1)}-${pad(d)}`;
+      const list = byDay[key] || [];
+      const hasFav = list.some((p) => favMap[p.id]);
+      html += `<button type="button" class="day ${key === t ? "today" : ""} ${list.length ? "has" : ""} ${cal.sel === key ? "sel" : ""}" data-day="${key}" aria-pressed="${cal.sel === key}" aria-label="${key}, 마감 ${list.length}건"${key === t ? ' aria-current="date"' : ""}>
+        <span class="cal-date" aria-hidden="true">${d}</span>
+        ${list.length ? `<i aria-hidden="true" class="dot ${hasFav ? "fav" : ""}">${list.length}</i>` : ""}
+      </button>`;
+    }
+    $("#cal-grid").innerHTML = html;
+
+    const monthPrefix = `${cal.y}-${pad(cal.m + 1)}`;
+    const items = P.filter((p) => p.applyEnd && p.applyEnd.startsWith(monthPrefix))
+      .filter((p) => !cal.sel || p.applyEnd === cal.sel)
+      .sort((a, b) => a.applyEnd.localeCompare(b.applyEnd));
+
+    $("#cal-caption").textContent = cal.sel
+      ? `${cal.sel} 마감 제도 ${items.length}건`
+      : `${cal.m + 1}월 마감 제도 ${items.length}건 (날짜를 누르면 하루만 볼 수 있어요)`;
+
+    $("#cal-list").innerHTML = items.length
+      ? items.map((p) => {
+        const left = E.dayDiff(t, p.applyEnd);
+        const label = left < 0 ? "마감됨" : dl(left);
+        return `<li class="cal-item ${favMap[p.id] ? "fav" : ""}">
+          <div class="cal-info">
+            <small>${esc(p.org)} · ${esc(p.category)}</small>
+            <h3>${esc(p.name)}</h3>
+            <div class="cal-item-meta"><span class="dd ${left >= 0 && left <= 3 ? "urgent" : ""}">${label}</span><time datetime="${esc(p.applyEnd)}">${esc(p.applyEnd)} 마감</time></div>
+            <p class="cal-amount">${esc(p.amount)}</p>
+          </div>
+          <div class="cal-item-actions">
+            <button type="button" class="btn small" data-opening-id="${esc(p.id)}" aria-haspopup="dialog">자세히 보기</button>
+            ${left >= 0 ? `<button type="button" class="btn small" data-alert="${esc(p.id)}">${alertIds().includes(p.id) ? "알림 끄기" : "마감 알림"}</button>` : ""}
+            <button type="button" class="btn small" data-ics="${esc(p.id)}">캘린더 저장</button>
+          </div>
+        </li>`;
+      }).join("")
+      : `<li class="cal-empty">마감 일정이 없어요.</li>`;
+  }
+
+  /* ---------- 알림 · 배너 ---------- */
+  function renderAlerts() {
+    const t = today();
+    const pr = getProfile();
+    const items = [];
+
+    alertIds().forEach((id) => {
+      const p = findProgram(id);
+      if (!p) return;
+      const l = E.deadlineLeft(p, t);
+      if (l != null && l >= 0 && l <= 7) {
+        items.push({ urgent: l <= 1, icon: "⏰", text: `${dl(l)} 마감: ${p.name}`, sub: `마감일 ${p.applyEnd} · ${p.org}` });
+        notifyOnce(p, l);
+      }
+    });
+
+    if (pr) {
+      P.filter((p) => pr.cats.includes(p.category) && E.isOpening(p, t)).forEach((p) => {
+        items.push({ id: p.id, urgent: false, icon: "🆕", text: `${p.id.startsWith("lh-") ? "최근 게시 공고" : "신규 모집 시작"}: ${p.name}`, sub: p.id.startsWith("lh-") ? `공고 게시일 ${p.applyStart} · 공고 마감일 ${p.applyEnd || "미확인"} · 실제 접수 일정은 공고 원문 확인` : `신청 시작일 ${p.applyStart} · 마감일 ${p.applyEnd || (p.recurring ? "상시 모집" : "미확인")}` });
       });
-    return {
-      text: rows.length ? "소득 기준이 있는 제도를 기준으로 확인했어요." : "입력한 분야에 소득 기준이 있는 제도가 없어요.",
-      rows
+    }
+
+    const favMap = favs();
+    Object.keys(favMap).forEach((id) => {
+      const p = findProgram(id);
+      if (p && E.changedSince(favMap[id], p)) {
+        items.push({ urgent: false, icon: "🔄", text: `정보 변경: ${p.name}`, sub: "저장한 제도의 공고가 바뀌었어요" });
+      }
+    });
+
+    const box = $("#alert-area");
+    box.hidden = !items.length;
+    box.innerHTML = items.map((a) => `
+      <div class="alert ${a.urgent ? "urgent" : ""}">
+        <span class="icon">${a.icon}</span>
+        <div class="alert-copy">${esc(a.text)}<small>${esc(a.sub)}</small></div>
+        ${a.id ? `<button type="button" class="btn small alert-detail" data-opening-id="${esc(a.id)}">자세히 보기</button>` : ""}
+      </div>`).join("");
+  }
+
+  function notifyOnce(p, l) {
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    const notified = load(K.notified, {});
+    const key = `${p.id}:${l}:${today()}`;
+    if (notified[key]) return;
+    new Notification("지원 마감 알림", { body: `${p.name} · ${dl(l)} 마감` });
+    notified[key] = true;
+    store(K.notified, notified);
+  }
+
+  /* ---------- 액션 ---------- */
+  function renderAll() {
+    renderAlerts();
+    renderReco();
+    renderExplore();
+    renderMine();
+    renderCalendar();
+  }
+
+  function toggleFav(id) {
+    const f = favs();
+    if (f[id]) {
+      delete f[id];
+      toast("즐겨찾기에서 뺐어요");
+    } else {
+      const p = findProgram(id);
+      f[id] = { stage: "관심등록", addedAt: today(), seenUpdatedAt: p.updatedAt };
+      toast("★ 저장했어요. '내 지원'에서 진행 상황을 관리하세요");
+    }
+    store(K.fav, f);
+    renderAll();
+    const btn = document.querySelector(`[data-fav="${id}"]`);
+    if (btn && f[id]) btn.classList.add("pop");
+  }
+
+  function removeFav(id) {
+    const f = favs();
+    delete f[id];
+    store(K.fav, f);
+    cmp.delete(id);
+    toast("목록에서 삭제했어요");
+    renderAll();
+  }
+
+  function setStage(id, stage) {
+    const f = favs();
+    if (!f[id]) return;
+    f[id].stage = stage;
+    store(K.fav, f);
+    toast(`진행 단계: ${stage}`);
+    renderMine();
+  }
+
+  function ackChange(id) {
+    const f = favs();
+    if (!f[id]) return;
+    f[id].seenUpdatedAt = findProgram(id).updatedAt;
+    store(K.fav, f);
+    renderAll();
+  }
+
+  function toggleDoc(id, idx, checked) {
+    const c = checksStore();
+    const p = findProgram(id);
+    c[id] = c[id] || p.docs.map(() => false);
+    c[id][idx] = checked;
+    store(K.check, c);
+    if (c[id].every(Boolean)) toast("🎉 모든 서류를 준비했어요!");
+    renderMine();
+  }
+
+  function toggleCompare(id, checked) {
+    if (checked) {
+      if (cmp.size >= 3) {
+        toast("비교는 최대 3개까지 가능해요");
+        renderMine();
+        return;
+      }
+      cmp.add(id);
+    } else {
+      cmp.delete(id);
+    }
+    renderMine();
+  }
+
+  function toggleAlert(id) {
+    const a = alertIds();
+    const i = a.indexOf(id);
+    if (i >= 0) {
+      a.splice(i, 1);
+      toast("마감 알림을 껐어요");
+    } else {
+      a.push(id);
+      toast("마감 7·3·1일 전과 당일에 알려드릴게요");
+      if ("Notification" in window && Notification.permission === "default") {
+        Notification.requestPermission();
+      }
+    }
+    store(K.alerts, a);
+    renderAll();
+  }
+
+  function downloadIcs(id) {
+    const p = findProgram(id);
+    if (!p || !p.applyEnd) return;
+    const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+    const day = p.applyEnd.replace(/-/g, "");
+    const next = E.addDays(p.applyEnd, 1).replace(/-/g, "");
+    const lines = [
+      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SupportFinder//KO",
+      "BEGIN:VEVENT",
+      `UID:${p.id}-${day}@support-finder`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART;VALUE=DATE:${day}`,
+      `DTEND;VALUE=DATE:${next}`,
+      `SUMMARY:[마감] ${p.name}`,
+      `DESCRIPTION:${p.url}`,
+      "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:마감 3일 전 알림", "TRIGGER:-P3D", "END:VALARM",
+      "END:VEVENT", "END:VCALENDAR"
+    ];
+    const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${p.id}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast("캘린더 파일을 저장했어요");
+  }
+
+  /* ---------- 도움말 ---------- */
+  function answerHelp(kind) {
+    const pr = getProfile();
+    const t = today();
+    const out = $("#help-answer");
+    if (kind === "next") {
+      const r = E.answerNextSteps(pr, P, t);
+      out.innerHTML = `<p>${esc(r.text)}</p>${r.steps.length
+        ? `<ol class="steps">${r.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}`;
+    } else if (kind === "income") {
+      const r = E.answerIncome(pr, P);
+      out.innerHTML = `<p>${esc(r.text)}</p>${r.rows.length
+        ? `<ul class="income-rows">${r.rows.map((x) => `
+            <li class="${x.ok ? "ok" : "bad"}"><span class="mark">${x.ok ? "✓" : "✕"}</span>
+            <div><b>${esc(x.name)}</b><small>${esc(x.detail)}</small></div></li>`).join("")}</ul>` : ""}`;
+    } else if (kind === "leave") {
+      const r = E.answerLeave(P);
+      out.innerHTML = `<p>${esc(r.text)}</p>
+        <details><summary>휴학생도 가능한 제도 보기</summary><ul>${r.withLeave.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></details>
+        <details><summary>재학생만 가능한 제도 보기</summary><ul>${r.studentOnly.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></details>`;
+    }
+    // 탐색 카드의 자세히 보기와 같은 .detail 블록 규칙을 쓰도록 한 번 감쌈
+    out.innerHTML = `<div class="detail">${out.innerHTML}</div>`;
+  }
+
+  /* ---------- 설문 ---------- */
+  function renderSurvey() {
+    const counts = load(K.survey, {});
+    $("#survey-counts").innerHTML = Object.keys(SURVEY_LABEL)
+      .map((k) => `<li>${SURVEY_LABEL[k]} <strong>${counts[k] || 0}</strong></li>`).join("");
+  }
+
+  /* ---------- AI 맞춤 상담 ---------- */
+  const AI = { memos: [], busy: false };
+  const MEMO_MAX_COUNT = 10;
+  const MEMO_MAX_CHARS = 2000;
+
+  const memoChars = () => AI.memos.join("").length;
+
+  function renderMemos() {
+    $("#memo-list").innerHTML = AI.memos.map((m, i) => `
+      <li class="memo-item">
+        <span>${esc(m)}</span>
+        <button type="button" class="memo-x" data-memo-del="${i}" aria-label="메모 삭제">✕</button>
+      </li>`).join("");
+    $("#memo-count").textContent = `메모 ${AI.memos.length}/${MEMO_MAX_COUNT}개 · ${memoChars()}/${MEMO_MAX_CHARS}자`;
+  }
+
+  function addMemo() {
+    const text = $("#memo-input").value.trim();
+    if (!text) return toast("내용을 입력해 주세요");
+    if (AI.memos.length >= MEMO_MAX_COUNT) return toast(`메모는 최대 ${MEMO_MAX_COUNT}개까지예요`);
+    if (memoChars() + text.length > MEMO_MAX_CHARS) return toast("메모 전체 분량이 너무 길어요");
+    AI.memos.push(text);
+    store(K.memos, AI.memos);
+    $("#memo-input").value = "";
+    renderMemos();
+    toast("메모를 추가했어요");
+  }
+
+  function setBusy(on) {
+    const btn = $("#ai-run");
+    btn.disabled = on;
+    btn.textContent = on ? "분석 중…" : "AI에게 진단 받기";
+  }
+
+  const skeletonHTML = () => `
+    <div class="skeleton">
+      <span></span><span></span><span class="short"></span>
+    </div>`;
+
+  function errorMessage(code) {
+    if (code === "no_key") return "서버의 팩트챗 설정이 완료되지 않았습니다. 아래는 규칙 기반 안내입니다.";
+    if (code === "rate_limited") return "요청이 많아요. 잠시 후 다시 시도해 주세요. 지금은 규칙 기반 안내를 보여드려요.";
+    if (code === "model_error") return "AI 응답을 받지 못했어요. 규칙 기반 안내를 보여드려요.";
+    return "AI 상담을 사용할 수 없어요. 규칙 기반 안내를 보여드려요.";
+  }
+
+  // AI를 쓸 수 없을 때: 브라우저에서 같은 엔진으로 만든 안내
+  function renderFallback(pr, message) {
+    const out = $("#ai-result");
+    const t = today();
+    const steps = E.answerNextSteps(pr, P, t);
+    const top = E.rank(
+      P.filter((p) => pr.cats.includes(p.category) && E.matchesDiscoveryLocation(p, pr)).map((p) => ({ p, r: E.evaluate(p, pr, t) }))
+    ).filter((x) => x.r.phase !== "closed" && x.r.verdict !== "mismatch").slice(0, 3);
+
+    out.hidden = false;
+    out.innerHTML = `
+      <div class="ai-card fallback">
+        <p class="ai-note">${esc(message)}</p>
+        <h3>규칙 기반 안내</h3>
+        <p>${esc(steps.text)}</p>
+        ${steps.steps.length ? `<ol class="steps">${steps.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}
+        ${top.length ? `<h4>우선 볼 제도</h4><ul class="plain">${top.map((x) =>
+          `<li><b>${esc(x.p.name)}</b> · ${esc(x.r.label)}</li>`).join("")}</ul>` : ""}
+      </div>`;
+  }
+
+  function renderAi(data) {
+    const out = $("#ai-result");
+    const byId = new Map((data.candidates || []).map((c) => [c.id, c]));
+    const a = data.advice;
+    const nameOf = (id) => (byId.get(id) ? byId.get(id).name : "제도");
+    const linkOf = (id) => {
+      const c = byId.get(id);
+      return c && c.url ? `<a class="ai-link" href="${esc(c.url)}" target="_blank" rel="noopener">공고 원문 ↗</a>` : "";
     };
+    const when = new Date(data.generatedAt).toLocaleString("ko-KR");
+
+    const tips = new Map((a.tips || []).map(x=>[x.programId,x.text]));
+    $("#ai-tips-body").innerHTML = `<ol class="ai-tips-list">${a.priority.map(x=>`<li><h3>${esc(nameOf(x.programId))}</h3>${tips.has(x.programId)?`<p><strong>AI 조언:</strong> ${esc(tips.get(x.programId))}</p>`:""}<p><strong>먼저 할 일:</strong> ${esc(x.firstAction||x.nextAction)}</p>${x.pending?.length?`<p><strong>확인할 조건:</strong> ${x.pending.map(esc).join(', ')}</p>`:""}</li>`).join("")}</ol><p class="muted">${tips.size ? "AI 조언은 참고용이며 별도로 교차 검증한 문장이 아닙니다." : "공고 데이터에 기록된 다음 행동만 표시합니다."} ${esc(data.disclaimer)}</p>`;
+    out.hidden = false;
+    out.innerHTML = `
+      <div class="ai-card">
+        <div class="ai-head">
+          <span class="ai-badge">AI 진단</span>
+          <span class="muted">${esc(data.model)} · ${esc(when)}</span>
+        </div>
+        <p class="ai-summary">${esc(a.summary)}</p>
+        ${a.priority.length ? `<button type="button" class="btn primary" id="ai-tips-open" aria-haspopup="dialog">${tips.size ? "AI의 추천" : "신청 준비 안내"}</button>` : ""}
+
+        ${a.priority.length ? `<h4>먼저 확인할 공고</h4><p class="muted">지원 목적, 모집 상태, 확인된 조건과 마감일을 기준으로 정리했어요.</p>` : ""}
+        ${a.priority.length ? `<ol class="ai-priority">${a.priority.map((x, i) => `
+          <li style="--i:${i}">
+            <b>${esc(nameOf(x.programId))}</b>
+            <p>${esc(x.status||x.reason)}</p>
+            ${x.firstAction ? `<dl class="ai-action-list"><dt>먼저 할 일</dt><dd>${esc(x.firstAction)}</dd><dt>마감일</dt><dd>${esc(x.deadline)}</dd><dt>준비 서류</dt><dd>${esc(x.documents)}</dd>${x.pending?.length?`<dt>확인할 조건</dt><dd>${x.pending.map(esc).join(', ')}</dd>`:''}</dl>` : `<p>${esc(x.nextAction)}</p>`}
+            <button type="button" class="btn small" data-opening-id="${esc(x.programId)}" aria-haspopup="dialog">자세히 보기</button>
+            ${linkOf(x.programId)}
+          </li>`).join("")}</ol>` : (a.missingInfo.length ? "" : `<p class="muted">지원사업 탐색에서 조건을 바꿔 다시 찾아볼 수 있어요.</p>`)}
+
+        ${a.urgentDeadlines.length ? `<h4>마감 임박</h4><ul class="plain urgent-list">${a.urgentDeadlines.map((x) =>
+          `<li><b>${esc(nameOf(x.programId))}</b> — ${esc(x.message)}</li>`).join("")}</ul>` : ""}
+
+        ${a.missingInfo.length ? `<h4>더 알려주면 좋은 정보</h4><ul class="plain">${a.missingInfo.map((s) =>
+          `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
+
+        ${a.cautions.length ? `<h4>주의</h4><ul class="plain caution">${a.cautions.map((s) =>
+          `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
+
+        <p class="disclaimer">${esc(data.disclaimer)}</p>
+      </div>`;
+    $("#ai-tips-open")?.addEventListener("click", () => $("#ai-tips-dialog").showModal());
   }
 
-  // "재학 중인데 휴학 중이면 되나요?"
-  function answerLeave(programs) {
-    const st = (p) => p.statuses || [];
-    const withLeave = programs.filter((p) => st(p).includes("휴학생"));
-    const studentOnly = programs.filter((p) => st(p).includes("대학생") && !st(p).includes("휴학생"));
-    return {
-      text: `휴학생도 신청할 수 있는 제도는 ${withLeave.length}개, 재학생만 가능한 제도는 ${studentOnly.length}개입니다. 각 제도의 '대상 조건(신분)'을 꼭 확인하세요.`,
-      withLeave: withLeave.map((p) => p.name),
-      studentOnly: studentOnly.map((p) => p.name)
+  $("#ai-example").addEventListener("click", () => {
+    const field=$("#memo-input");
+    if (!field.value.trim()) field.value="부산에 사는 대학생인데 이번 달 월세가 밀렸어요. 먼저 확인할 지원과 준비할 서류를 알려주세요.";
+    field.focus();
+  });
+
+  async function runAi() {
+    const raw = load(K.profile, null);
+    const typed = $("#memo-input").value.trim();
+    if (!raw?.saved && !typed && !AI.memos.length) return toast("상황을 입력하거나 맞춤 진단을 완료해 주세요");
+    if (AI.busy) return;
+
+    const pr = buildProfile(raw?.saved ? raw : {});
+    const body = {
+      profile: {
+        need: raw?.saved ? raw.need : null, status: pr.status, grade: pr.grade, region: pr.region, district: pr.district, age: pr.age,
+        household: pr.household, size: raw?.saved ? pr.size : null, income: pr.income, gpa: pr.gpa, employed: pr.employed
+      },
+      memos: [...AI.memos, typed].filter(Boolean)
     };
+
+    AI.busy = true;
+    setBusy(true);
+    $("#ai-result").hidden = false;
+    $("#ai-result").innerHTML = skeletonHTML();
+    try {
+      const res = await fetch("/api/advise", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) renderAi(data);
+      else renderFallback(pr, errorMessage(data.error));
+    } catch (e) {
+      renderFallback(pr, "AI 서버에 연결하지 못했어요. 터미널에서 npm start로 서버를 실행해 주세요. 지금은 규칙 기반 안내를 보여드려요.");
+    } finally {
+      AI.busy = false;
+      setBusy(false);
+    }
   }
 
-  // Location limits personalized discovery, not eligibility.
-  const locationAliases = {서울:['서울특별시'],부산:['부산광역시'],대구:['대구광역시'],인천:['인천광역시'],광주:['광주광역시'],대전:['대전광역시'],울산:['울산광역시'],세종:['세종특별자치시'],경기:['경기도'],강원:['강원도','강원특별자치도'],충북:['충청북도'],충남:['충청남도'],전북:['전라북도','전북특별자치도'],전남:['전라남도'],경북:['경상북도'],경남:['경상남도'],제주:['제주도','제주특별자치도']};
-  function matchesDiscoveryLocation(p, profile) {
-    if (!/^(lh|bokjiro|gov24)-/.test(p.id) || !profile?.region) return true;
-    const known = Array.isArray(p.locations) && p.locations.length > 0;
-    return known ? p.locations.includes('전국') || p.locations.includes(profile.region) : !p.id.startsWith('lh-');
+  async function checkAiStatus() {
+    const line = $("#ai-status");
+    if (location.protocol === "file:") {
+      line.textContent = "로컬 미리보기 · AI 서버 미연결 (규칙 기반 안내)";
+      return;
+    }
+    try {
+      const res = await fetch("/api/status");
+      const s = await res.json();
+      line.textContent = s.aiEnabled
+        ? `AI 서버 설정됨 · ${s.model}`
+        : "서버는 실행 중이지만 AI 키가 없어요. 규칙 기반 안내만 제공됩니다.";
+      line.classList.toggle("ok", !!s.aiEnabled);
+    } catch {
+      line.textContent = "AI 서버가 꺼져 있어요(파일을 직접 열었거나 서버 미실행). 규칙 기반 안내만 제공됩니다.";
+    }
   }
-  const DISTRICTS = {"서울": ["종로구", "중구", "용산구", "성동구", "광진구", "동대문구", "중랑구", "성북구", "강북구", "도봉구", "노원구", "은평구", "서대문구", "마포구", "양천구", "강서구", "구로구", "금천구", "영등포구", "동작구", "관악구", "서초구", "강남구", "송파구", "강동구"], "부산": ["중구", "서구", "동구", "영도구", "부산진구", "동래구", "남구", "북구", "해운대구", "사하구", "금정구", "강서구", "연제구", "수영구", "사상구", "기장군"], "대구": ["중구", "동구", "서구", "남구", "북구", "수성구", "달서구", "달성군", "군위군"], "인천": ["중구", "동구", "미추홀구", "연수구", "남동구", "부평구", "계양구", "서구", "강화군", "옹진군", "제물포구", "영종구", "검단구"], "광주": ["동구", "서구", "남구", "북구", "광산구"], "대전": ["동구", "중구", "서구", "유성구", "대덕구"], "울산": ["중구", "남구", "동구", "북구", "울주군"], "세종": ["세종시"], "경기": ["수원시", "성남시", "의정부시", "안양시", "부천시", "광명시", "평택시", "동두천시", "안산시", "고양시", "과천시", "구리시", "남양주시", "오산시", "시흥시", "군포시", "의왕시", "하남시", "용인시", "파주시", "이천시", "안성시", "김포시", "화성시", "광주시", "양주시", "포천시", "여주시", "연천군", "가평군", "양평군"], "강원": ["춘천시", "원주시", "강릉시", "동해시", "태백시", "속초시", "삼척시", "홍천군", "횡성군", "영월군", "평창군", "정선군", "철원군", "화천군", "양구군", "인제군", "고성군", "양양군"], "충북": ["청주시", "충주시", "제천시", "보은군", "옥천군", "영동군", "증평군", "진천군", "괴산군", "음성군", "단양군"], "충남": ["천안시", "공주시", "보령시", "아산시", "서산시", "논산시", "계룡시", "당진시", "금산군", "부여군", "서천군", "청양군", "홍성군", "예산군", "태안군"], "전북": ["전주시", "군산시", "익산시", "정읍시", "남원시", "김제시", "완주군", "진안군", "무주군", "장수군", "임실군", "순창군", "고창군", "부안군"], "전남": ["목포시", "여수시", "순천시", "나주시", "광양시", "담양군", "곡성군", "구례군", "고흥군", "보성군", "화순군", "장흥군", "강진군", "해남군", "영암군", "무안군", "함평군", "영광군", "장성군", "완도군", "진도군", "신안군"], "경북": ["포항시", "경주시", "김천시", "안동시", "구미시", "영주시", "영천시", "상주시", "문경시", "경산시", "의성군", "청송군", "영양군", "영덕군", "청도군", "고령군", "성주군", "칠곡군", "예천군", "봉화군", "울진군", "울릉군"], "경남": ["창원시", "진주시", "통영시", "사천시", "김해시", "밀양시", "거제시", "양산시", "의령군", "함안군", "창녕군", "고성군", "남해군", "하동군", "산청군", "함양군", "거창군", "합천군"], "제주": ["제주시", "서귀포시"]};
-  function discoveryDistricts(p) {
-    if (p.locationDistricts) return p.locationDistricts;
-    const text = p.districtSource || '';
-    return Object.fromEntries((p.locations || []).map(region=>[region,(DISTRICTS[region] || []).filter(d=> {
-      const escaped=d.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-      return new RegExp('(?:^|[^가-힣])'+escaped+'(?:$|[^가-힣])').test(text);
-    })]));
-  }
-  function locationOrder(p, pr) {
-    if (!pr?.region) return 0;
-    const places=p.locations || p.regions || [];
-    const ds=p.residenceDistricts?.[pr.region] || discoveryDistricts(p)[pr.region] || [];
-    if (places.includes(pr.region)) return !pr.district || !ds.length ? 1 : ds.includes(pr.district) ? 0 : 3;
-    return places.includes('전국') ? 2 : 4;
-  }
-  function matchesDiscoveryQuery(p, query) {
-    const q = query.trim().toLowerCase();
-    const locations = [...(p.locations || []), ...(p.regions || [])];
-    const aliases = locations.flatMap(x=>locationAliases[x] || []);
-    return !q || [p.name,p.org,p.locationLabel,...locations,...aliases,...Object.values(discoveryDistricts(p)).flat()].filter(Boolean).join(' ').toLowerCase().includes(q);
-  }
-  const api = { matchesDiscoveryLocation, matchesDiscoveryQuery, locationOrder, discoveryDistricts, DISTRICTS,
-    ALL_CATS, VERDICT_LABEL, PHASE_LABEL, STAGES, NEED_MAP,
-    todayStr, dayDiff, addDays, won,
-    incomeLimit, getPhase, evaluate, rank,
-    deadlineLeft, isOpening, changedSince, progress,
-    answerNextSteps, answerIncome, answerLeave
-  };
 
-  if (typeof module !== "undefined" && module.exports) {
-    module.exports = api;
-  } else {
-    root.SF = api;
+  function initAi() {
+    AI.memos = load(K.memos, []);
+    renderMemos();
+    $("#memo-add").addEventListener("click", addMemo);
+    $("#memo-input").addEventListener("input", (e) => {
+      const n = e.target.value.length;
+      e.target.classList.toggle("over", n > 500);
+    });
+    $("#memo-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) addMemo();
+    });
+    $("#memo-list").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-memo-del]");
+      if (!btn) return;
+      AI.memos.splice(Number(btn.dataset.memoDel), 1);
+      store(K.memos, AI.memos);
+      renderMemos();
+    });
+    $("#ai-run").addEventListener("click", runAi);
+    checkAiStatus();
   }
-})(typeof window !== "undefined" ? window : globalThis);
+
+  /* ---------- 초기화 ---------- */
+  function init() {
+    // 셀렉트 채우기
+    $("#ex-cat").innerHTML = `<option value="all">전체 분야</option>` +
+      E.ALL_CATS.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+    $("#ex-prov").innerHTML = `<option value="all">전체 기관</option>` +
+      PROVIDERS.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+
+    // 저장된 진단 복원
+    const saved = load(K.profile, null);
+    if (saved) Object.assign(wiz, saved);
+    // Keep previous answers, but always open at the first question.
+    wiz.step = 0;
+
+    renderWizard();
+    if (saved && saved.saved) renderReco();
+
+    // 진단 마법사
+    const body = $("#wiz-body");
+    const onField = (e) => {
+      if (e.target.matches('input[type="radio"]')) wiz[e.target.name] = e.target.value;
+      else readStepInputs();
+      if (e.target.id === "w-region") $("#district-slot").innerHTML = districtHTML();
+      updateLive();
+    };
+    body.addEventListener("input", onField);
+    body.addEventListener("change", onField);
+
+    $("#wiz-prev").addEventListener("click", () => {
+      readStepInputs();
+      wiz.step = Math.max(0, wiz.step - 1);
+      renderWizard();
+    });
+
+    $("#wiz-next").addEventListener("click", () => {
+      readStepInputs();
+      if (wiz.step === 0 && !wiz.need) return toast("필요한 지원을 선택해 주세요");
+      if (wiz.step === 1 && !wiz.status) return toast("재학 상태를 선택해 주세요");
+      if (wiz.step === 2 && !wiz.region) return toast("거주 지역을 선택해 주세요");
+      if (wiz.step < STEP_TITLES.length - 1) {
+        wiz.step++;
+        return renderWizard();
+      }
+      const { step: _step, ...answers } = wiz;
+      pages.reco = pages.ex = 1;
+      store(K.profile, { ...answers, saved: true });
+      renderAll();
+      $("#reco-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
+      toast("맞춤 결과를 만들었어요");
+    });
+
+    $("#wiz-reset").addEventListener("click", () => {
+      if (!window.confirm("입력한 진단 답변과 저장된 맞춤 결과를 초기화할까요?")) return;
+      store(K.profile, null);
+      Object.assign(wiz, initialWizard());
+      pages.reco = 1;
+      $("#reco-list").replaceChildren();
+      renderWizard();
+      renderAll();
+      $("#wiz-body input")?.focus();
+      toast("진단 입력을 초기화했어요");
+    });
+
+    $("#restart").addEventListener("click", () => {
+      wiz.step = 0;
+      renderWizard();
+      $("#diagnose").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
+    // 탐색 필터
+    $("#ex-q").addEventListener("input", (e) => { exp.q = e.target.value; pages.ex = 1; renderExplore(); });
+    $("#ex-cat").addEventListener("change", (e) => { exp.cat = e.target.value; pages.ex = 1; renderExplore(); });
+    $("#ex-prov").addEventListener("change", (e) => { exp.prov = e.target.value; pages.ex = 1; renderExplore(); });
+    $("#ex-fit").addEventListener("change", (e) => { exp.fit = e.target.checked; pages.ex = 1; renderExplore(); });
+
+    // 캘린더 이동
+    $("#cal-prev").addEventListener("click", () => {
+      cal.m--; if (cal.m < 0) { cal.m = 11; cal.y--; }
+      cal.sel = null; renderCalendar();
+    });
+    $("#cal-next").addEventListener("click", () => {
+      cal.m++; if (cal.m > 11) { cal.m = 0; cal.y++; }
+      cal.sel = null; renderCalendar();
+    });
+
+    // 도움말 질문
+    $$("[data-help]").forEach((b) => b.addEventListener("click", () => {
+      $$("[data-help]").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); });
+      answerHelp(b.dataset.help);
+    }));
+
+    // 설문
+    $$("[data-survey]").forEach((b) => b.addEventListener("click", () => {
+      const counts = load(K.survey, {});
+      const k = b.dataset.survey;
+      counts[k] = (counts[k] || 0) + 1;
+      store(K.survey, counts);
+      renderSurvey();
+      toast("응답해 주셔서 감사합니다");
+    }));
+
+    // 공통 클릭 위임
+    document.addEventListener("click", (e) => {
+      const t = e.target;
+      const hit = (sel) => t.closest(sel);
+      let el;
+      if ((el = hit("[data-opening-id]"))) {
+        const p = findProgram(el.dataset.openingId);
+        if (!p) return;
+        const tpl = document.createElement("template");
+        const pr = getProfile();
+        tpl.innerHTML = cardHTML(p, pr ? E.evaluate(p, pr, today()) : null, 0);
+        document.dispatchEvent(new CustomEvent("sf:open-program", {detail: {card: tpl.content.firstElementChild, trigger: el}}));
+        return;
+      }
+      if ((el = hit("[data-page-list]"))) {
+        const {pageList: key, pageDelta: delta} = el.dataset;
+        pages[key] += Number(delta);
+        (key === "reco" ? renderReco : renderExplore)();
+        const list = $(`#${key}-list`);
+        list.focus({preventScroll:true});
+        list.scrollIntoView({block:"start",behavior:"instant"});
+        return;
+      }
+      if ((el = hit("[data-fav]"))) return toggleFav(el.dataset.fav);
+      if ((el = hit("[data-alert]"))) return toggleAlert(el.dataset.alert);
+      if ((el = hit("[data-ics]"))) return downloadIcs(el.dataset.ics);
+      if ((el = hit("[data-remove]"))) return removeFav(el.dataset.remove);
+      if ((el = hit("[data-ack]"))) return ackChange(el.dataset.ack);
+      if ((el = hit("[data-day]"))) {
+        cal.sel = cal.sel === el.dataset.day ? null : el.dataset.day;
+        return renderCalendar();
+      }
+      if ((el = hit("[data-reset]"))) {
+        pages.ex = 1; exp.q = ""; exp.cat = "all"; exp.prov = "all"; exp.fit = false;
+        $("#ex-q").value = ""; $("#ex-cat").value = "all"; $("#ex-prov").value = "all"; $("#ex-fit").checked = false;
+        return renderExplore();
+      }
+    });
+
+    document.addEventListener("change", (e) => {
+      const t = e.target;
+      if (t.matches("[data-stage]")) return setStage(t.dataset.stage, t.value);
+      if (t.matches("[data-doc]")) return toggleDoc(t.dataset.doc, Number(t.dataset.idx), t.checked);
+      if (t.matches("[data-cmp]")) return toggleCompare(t.dataset.cmp, t.checked);
+    });
+
+    renderSurvey();
+    renderAll();
+    initAi();
+  }
+
+  document.addEventListener("DOMContentLoaded", init);
+})();
