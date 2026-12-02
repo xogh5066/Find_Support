@@ -374,10 +374,11 @@
             <button type="button" class="btn small" data-ack="${esc(id)}">확인함</button></div>` : ""}
           <label class="stage-row">진행 단계
             <select data-stage="${esc(id)}">
-              ${E.STAGES.map((s) => `<option ${s === fav.stage ? "selected" : ""}>${esc(s)}</option>`).join("")}
+              ${!["결과대기", "선정", "탈락"].includes(fav.stage) ? '<option value="" disabled selected>선택해 주세요</option>' : ""}
+              ${["결과대기", "선정", "탈락"].map((s) => `<option ${s === fav.stage ? "selected" : ""}>${esc(s)}</option>`).join("")}
             </select>
           </label>
-          <div class="progress"><div class="bar" style="width:${pct}%"></div><span>서류 준비 ${pct}%</span></div>
+          <div class="progress" data-result-stage="${esc(fav.stage || "")}"><div class="bar" style="width:${pct}%"></div><span>서류 준비 ${pct}%</span></div>
           <ul class="doc-list">
             ${p.docs.map((d, k) => `
               <li>
