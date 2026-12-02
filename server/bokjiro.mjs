@@ -70,7 +70,7 @@ function mapRegions(ctpvNm = '', sggNm = '', orgName = '') {
   for (const [kw, shortName] of regionMap) {
     if (combined.includes(kw)) found.add(shortName);
   }
-  return found.size > 0 ? [...found] : ['전국'];
+  return found.size > 0 ? [...found] : null;
 }
 
 function mapStatuses(lifeArray = '', targetText = '', name = '') {
@@ -147,6 +147,7 @@ function normalizeBokjiroItem(itemXml, detailXml = '', scope = 'national', today
     amount: benefitText.slice(0, 65) || '상세 기준 확인',
     statuses: mapStatuses(lifeArray, targetText, rawName),
     regions: null,
+    needsReview: true,
     locations: isLocal ? mapRegions(ctpvNm, sggNm, orgName) : ['전국'],
     grades: null,
     minAge: ageMatch ? Number(ageMatch[1]) : null,
