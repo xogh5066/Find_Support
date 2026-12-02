@@ -893,3 +893,11 @@ body:has(#sf-program-dialog[open]){overflow:hidden}
 :is(#reco-wrap,#explore) .card-foot > [data-ics] {grid-area:2/1;}
 :is(#reco-wrap,#explore) .card-foot > a {grid-area:2/2;}
 :is(#reco-wrap,#explore) .card-foot {grid-auto-rows:minmax(36px,auto);grid-template-rows:repeat(2,minmax(36px,auto));}
+
+/* Status colors apply only to the saved-program progress track. */
+.progress[data-result-stage="결과대기"] {--stage-bg:#fef3c7;--stage-fill:#facc15;}
+.progress[data-result-stage="선정"] {--stage-bg:#dcfce7;--stage-fill:#86efac;}
+.progress[data-result-stage="탈락"] {--stage-bg:#fee2e2;--stage-fill:#fca5a5;}
+.progress:is([data-result-stage="결과대기"],[data-result-stage="선정"],[data-result-stage="탈락"]) {background:var(--stage-bg);}
+.progress:is([data-result-stage="결과대기"],[data-result-stage="선정"],[data-result-stage="탈락"]) .bar {background:var(--stage-fill);}
+.progress:is([data-result-stage="결과대기"],[data-result-stage="선정"],[data-result-stage="탈락"]) span {color:#191f28;}
