@@ -65,6 +65,23 @@
     }
   }
 
+  const navArrow = (dir) => `<svg class="sf-nav-arrow" data-dir="${dir}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="${dir < 0 ? 'm13.5 8.5-3.5 3.5 3.5 3.5' : 'm10.5 8.5 3.5 3.5-3.5 3.5'}"/></svg>`;
+  const navStyle = document.createElement('style');
+  navStyle.textContent = `
+    [data-page-delta],[data-alert-page],#cal-prev,#cal-next{display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+    .sf-nav-arrow{width:17px;height:17px;flex:none;overflow:visible;--step:3px}
+    .sf-nav-arrow[data-dir="-1"]{--step:-3px}
+    @media(prefers-reduced-motion:no-preference){
+      button:not(:disabled):focus-visible>.sf-nav-arrow>path{animation:sf-chevron 1s ease-in-out}
+      @media(hover:hover){button:not(:disabled):hover>.sf-nav-arrow>path{animation:sf-chevron 1s ease-in-out}}
+      @keyframes sf-chevron{0%,100%{transform:translateX(0)}32%{transform:translateX(var(--step))}60%{transform:translateX(calc(var(--step) * -.3))}82%{transform:translateX(calc(var(--step) * .25))}}
+    }`;
+  document.head.append(navStyle);
+  for(const [id, dir] of [['cal-prev',-1],['cal-next',1]]){
+    const button=document.getElementById(id);
+    if(button)button.innerHTML=navArrow(dir);
+  }
+
   const E = window.SF;
   const P = window.PROGRAMS;
   let demoLists = false;
@@ -310,9 +327,9 @@
     const nav = $(`#${key}-pages`);
     nav.hidden = total <= 1;
     nav.innerHTML = total <= 1 ? "" : `
-      <button type="button" class="btn small" data-page-list="${key}" data-page-delta="-1" ${current === 1 ? 'disabled' : ''}>이전</button>
+      <button type="button" class="btn small" data-page-list="${key}" data-page-delta="-1" ${current === 1 ? 'disabled' : ''}>${navArrow(-1)}이전</button>
       <span role="status">${current} / ${total} 페이지 · 총 ${items.length}건</span>
-      <button type="button" class="btn small" data-page-list="${key}" data-page-delta="1" ${current === total ? 'disabled' : ''}>다음</button>`;
+      <button type="button" class="btn small" data-page-list="${key}" data-page-delta="1" ${current === total ? 'disabled' : ''}>다음${navArrow(1)}</button>`;
     return items.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
   }
   function renderReco() {
@@ -636,9 +653,9 @@
         <div class="alert-copy">${esc(a.text)}<small>${esc(a.sub)}</small></div>
         ${a.id ? `<button type="button" class="btn small alert-detail" data-opening-id="${esc(a.id)}">자세히 보기</button>` : ""}
       </div>`).join("") + (total > 1 ? `<nav class="sf-alert-pages" aria-label="상단 알림 페이지">
-        <button type="button" class="btn small" data-alert-page="-1" ${alertPage === 1 ? "disabled" : ""}>이전</button>
+        <button type="button" class="btn small" data-alert-page="-1" ${alertPage === 1 ? "disabled" : ""}>${navArrow(-1)}이전</button>
         <span role="status" tabindex="-1">${alertPage} / ${total} 페이지 · 총 ${items.length}건</span>
-        <button type="button" class="btn small" data-alert-page="1" ${alertPage === total ? "disabled" : ""}>다음</button>
+        <button type="button" class="btn small" data-alert-page="1" ${alertPage === total ? "disabled" : ""}>다음${navArrow(1)}</button>
       </nav>` : "");
     if (focusDelta) (box.querySelector(`[data-alert-page="${focusDelta}"]:not(:disabled)`) || box.querySelector('.sf-alert-pages [role="status"]'))?.focus({preventScroll:true});
   }
