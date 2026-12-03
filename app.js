@@ -336,6 +336,7 @@
                 ${regionalChecks.length && regionalChecks.every(c => c.ok === true) ? `<p><strong>✓ 거주 자격 요건 충족</strong> · 공고에 명시된 지역 조건 기준</p>` : ""}
                 ${matched.length ? `<p><strong>확인된 자격 조건 ${matched.length}개 충족</strong> · 최종 신청 자격을 뜻하지 않아요.</p>` : ""}
                 <p><strong>${label}:</strong> ${esc(location || (p.id.startsWith("bokjiro-central-") ? "중앙부처 사업 · 세부 지역 원문 확인" : "공식 공고에서 확인"))}</p>
+                ${p.regionReview ? `<p><strong>지역 근거 검토:</strong> ${esc(({reviewed:"공식 API 자료 검토 완료",pending:"검토 중 · 잠시 후 새로고침",unavailable:"검토 응답 확인 불가",not_reviewed:"검토 자료 없음 또는 미설정"})[p.regionReview.status])}</p>${[["residence","신청자 거주 요건"],["service","서비스·공급 지역"],["contact","문의처"]].map(([key,label])=>{ const v=p.regionReview[key]; return v ? `<p><strong>${label}:</strong> ${v.status === "conflict" ? "근거 충돌 · " : ""}${v.status !== "unknown" ? v.evidence.map(x=>esc(x.quote)).join(" / ") : "미확인"}</p>` : ""; }).join("")}` : ""}
                 ${areas.length ? `<p><strong>탐색에 사용한 시·군·구:</strong> ${esc(areas.join(", "))}</p>` : ""}
                 <p>이 지역 정보는 검색·정렬에 사용하며, 신청자의 거주 자격을 뜻하지 않아요.</p>
                 ${r ? `<ul class="checks">${checks}</ul>` : ""}
