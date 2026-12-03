@@ -11,7 +11,7 @@ vm.runInNewContext(
   readFileSync(new URL('../data/programs.js', import.meta.url), 'utf8'),
   ctx
 );
-export const BASE_PROGRAMS = Array.isArray(ctx.window.PROGRAMS) ? ctx.window.PROGRAMS : [];
+export const BASE_PROGRAMS = Array.isArray(ctx.window.PROGRAMS) ? ctx.window.PROGRAMS.map(p => ({ ...p, dataKind: "demo" })) : [];
 
 let cache = {
   fetchedAt: 0,
