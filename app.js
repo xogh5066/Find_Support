@@ -96,8 +96,11 @@
   };
   const actionIconStyle=document.createElement('style');
   actionIconStyle.textContent=`
-    .sf-icon-action.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px}
-    .sf-action-icon{width:16px;height:16px;flex:none;overflow:visible;color:var(--primary,#1559d6)}
+     .sf-icon-action.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;border-color:transparent;background:#f2f6fd;color:#20334f;box-shadow:none}
+    .sf-icon-action.btn:hover{background:#e5eeff}
+    .sf-icon-action.btn.on{background:#dceaff;color:#13469d}
+    .sf-icon-action.btn:focus-visible{outline:2px solid #1559d6;outline-offset:2px}
+    .sf-action-icon{width:20px;height:20px;flex:none;overflow:visible;color:var(--primary,#1559d6)}
     .sf-action-icon :is(.sf-moving,.sf-extra){transform-box:fill-box;transform-origin:center}
     .sf-icon-bell .sf-moving{transform-origin:center top}
     @media(prefers-reduced-motion:no-preference){
