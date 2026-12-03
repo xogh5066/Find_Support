@@ -121,17 +121,47 @@
   const fadeButtons = document.createElement('style');
   fadeButtons.textContent = `
     @property --sf-fill { syntax:'<percentage>'; inherits:false; initial-value:0%; }
-    :is(.hero.sf-wave a.btn.big[href="#diagnose"],button.btn[data-opening-id],button.btn[data-list-mode]) {
+    :is(.hero.sf-wave a.btn.big[href="#diagnose"],button.btn[data-opening-id],button.btn[data-list-mode],button.btn[data-remove],#ai-run,#wiz-reset) {
       --sf-fill:0%;
       background-image:linear-gradient(90deg,#fff var(--sf-fill),#18243b var(--sf-fill)),linear-gradient(90deg,#11101a var(--sf-fill),#f0f4ff var(--sf-fill));
       background-origin:border-box;background-clip:text,padding-box;color:transparent;
       transition:--sf-fill .38s cubic-bezier(.22,.7,.25,1);
     }
-    @media(hover:hover){:is(.hero.sf-wave a.btn.big[href="#diagnose"],button.btn[data-opening-id],button.btn[data-list-mode]):not(:disabled):hover{--sf-fill:100%;color:transparent}}
-    :is(.hero.sf-wave a.btn.big[href="#diagnose"],button.btn[data-opening-id],button.btn[data-list-mode]):focus-visible{--sf-fill:100%;color:transparent;outline:2px solid #8065db;outline-offset:2px}
-    @media(prefers-reduced-motion:reduce){:is(.hero.sf-wave a.btn.big[href="#diagnose"],button.btn[data-opening-id],button.btn[data-list-mode]){transition:none}}
+    @media(hover:hover){:is(.hero.sf-wave a.btn.big[href="#diagnose"],button.btn[data-opening-id],button.btn[data-list-mode],button.btn[data-remove],#ai-run,#wiz-reset):not(:disabled):hover{--sf-fill:100%;color:transparent}}
+    :is(.hero.sf-wave a.btn.big[href="#diagnose"],button.btn[data-opening-id],button.btn[data-list-mode],button.btn[data-remove],#ai-run,#wiz-reset):focus-visible{--sf-fill:100%;color:transparent;outline:2px solid #8065db;outline-offset:2px}
+    @media(prefers-reduced-motion:reduce){:is(.hero.sf-wave a.btn.big[href="#diagnose"],button.btn[data-opening-id],button.btn[data-list-mode],button.btn[data-remove],#ai-run,#wiz-reset){transition:none}}
   `;
   document.head.append(fadeButtons);
+
+  const motionMark = (type) => `<svg class="sf-mark sf-mark-${type}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${{
+    message:'<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path class="sf-mark-part" d="M12 7v6m-3-3h6"/>',
+    arrow:'<path d="M2 10v4m4-4v4"/><path class="sf-mark-part" d="M10 10h4V6l7 6-7 6v-4h-4z"/>',
+    list:'<path d="M3 6h8M3 12h8M3 18h8"/><path class="sf-mark-up" d="m15 9 3-3 3 3"/><path class="sf-mark-down" d="m15 15 3 3 3-3"/>'
+  }[type]}</svg>`;
+  const marks = document.createElement('style');
+  marks.textContent = `
+    .sf-mark{width:21px;height:21px;flex:none;vertical-align:middle;overflow:visible}
+    .sf-mark-arrow{margin-inline-start:6px;color:#8064cf}
+    .sf-mark-message{color:#925113}
+    details>summary.sf-mark-summary{list-style:none;display:inline-flex;align-items:center;gap:6px}
+    .sf-mark-summary::-webkit-details-marker{display:none}
+    details>summary.sf-mark-summary::after,details>summary.sf-mark-summary::before{content:none}
+    @media(prefers-reduced-motion:no-preference){
+      .alert:has(.sf-mark-message):hover .sf-mark-message,.alert:focus-within .sf-mark-message,.alert:hover .sf-mark-message{animation:sf-message .6s ease}
+      .sf-mark-message .sf-mark-part{transform-origin:center}
+      .icon:hover .sf-mark-message .sf-mark-part,.alert:hover .sf-mark-message .sf-mark-part{animation:sf-plus .6s ease}
+      a:is(:hover,:focus-visible) .sf-mark-arrow .sf-mark-part{animation:sf-dash .65s ease}
+      .sf-mark-summary:is(:hover,:focus-visible) .sf-mark-up{animation:sf-chev-up .6s ease}
+      .sf-mark-summary:is(:hover,:focus-visible) .sf-mark-down{animation:sf-chev-down .6s ease}
+      @keyframes sf-message{40%{transform:translateY(-2px) rotate(-6deg)}}
+      @keyframes sf-plus{40%{transform:scale(1.35)}}
+      @keyframes sf-dash{45%{transform:translateX(3px)}}
+      @keyframes sf-chev-up{45%{transform:translateY(-2px)}}
+      @keyframes sf-chev-down{45%{transform:translateY(2px)}}
+    }`;
+  document.head.append(marks);
+  const heroCta = document.querySelector('.hero a.btn.big[href="#diagnose"]');
+  if(heroCta){heroCta.textContent=heroCta.textContent.replace(/→\s*$/, '').trim();heroCta.insertAdjacentHTML('beforeend',motionMark('arrow'));}
 
   const E = window.SF;
   const P = window.PROGRAMS;
@@ -446,7 +476,7 @@
         <div class="period">📅 ${p.id.startsWith("lh-") ? `공고 기간 ${esc(p.applyStart || "미확인")} ~ ${esc(p.applyEnd || "미확인")} · 실제 접수 일정은 원문 확인` : `${esc(p.applyStart || "시작일 미확인")} ~ ${esc(p.applyEnd || (p.recurring ? "상시" : "마감일 미확인"))}${p.recurring ? " · 반복 모집" : ""}`}</div>
         ${r && pr ? `<p class="reason">💡 ${esc(r.reason)}</p>` : ""}
         <details>
-          <summary>자세히 보기</summary>
+          <summary class="sf-mark-summary">자세히 보기${motionMark("list")}</summary>
           <div class="detail">
             ${(() => {
               if (!/^(lh|bokjiro|gov24)-/.test(p.id)) return r ? `<h4>대상 조건</h4><ul class="checks">${checks}</ul>` : "";
@@ -700,7 +730,7 @@
     const start = (alertPage - 1) * ALERT_PAGE_SIZE;
     box.innerHTML = items.slice(start, start + ALERT_PAGE_SIZE).map((a) => `
       <div class="alert ${a.urgent ? "urgent" : ""}">
-        <span class="icon">${a.icon}</span>
+        <span class="icon">${a.icon === "🆕" ? motionMark("message") : a.icon}</span>
         <div class="alert-copy">${esc(a.text)}<small>${esc(a.sub)}</small></div>
         ${a.id ? `<button type="button" class="btn small alert-detail" data-opening-id="${esc(a.id)}">자세히 보기</button>` : ""}
       </div>`).join("") + (total > 1 ? `<nav class="sf-alert-pages" aria-label="상단 알림 페이지">
