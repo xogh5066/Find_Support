@@ -3,6 +3,19 @@
 
   const E = window.SF;
   const P = window.PROGRAMS;
+  let demoLists = false;
+  const isDemo = (p) => p.dataKind === "demo" || (p.dataKind == null && /^\[샘플\]/.test(p.name || ""));
+  const listingPrograms = () => P.filter((p) => isDemo(p) === demoLists);
+  const listModeLabel = () => demoLists ? "시연용 공고" : "실제 공고";
+
+  function renderListModes() {
+    $$("[data-list-mode]").forEach((button) => {
+      button.textContent = demoLists ? "실제 공고로 돌아가기" : "시연용 공고 보기";
+      button.nextElementSibling.textContent = demoLists
+        ? "시연 모드 · 실제 신청할 수 없는 가상 공고입니다."
+        : "실제 공고만 표시 중";
+    });
+  }
 
   const K = {
     profile: "sf2_profile",
@@ -214,12 +227,12 @@
   function updateLive() {
     const pr = buildProfile(wiz);
     const t = today();
-    const items = P.filter((p) => pr.cats.includes(p.category) && E.matchesDiscoveryLocation(p, pr))
+    const items = listingPrograms().filter((p) => pr.cats.includes(p.category) && E.matchesDiscoveryLocation(p, pr))
       .map((p) => ({ p, r: E.evaluate(p, pr, t) }))
       .filter((x) => x.r.phase !== "closed");
     const match = items.filter((x) => x.r.verdict === "match").length;
     const check = items.filter((x) => x.r.verdict === "check").length;
-    $("#live").textContent = `지금 조건 기준 · 가능성 높음 ${match}건 · 확인 필요 ${check}건`;
+    $("#live").textContent = `${listModeLabel()} 기준 · 가능성 높음 ${match}건 · 확인 필요 ${check}건`;
   }
 
   const pages = { reco: 1, ex: 1 };
@@ -242,15 +255,14 @@
     if (!pr) return;
     const t = today();
     const items = E.rank(
-      P.filter((p) => pr.cats.includes(p.category) && E.matchesDiscoveryLocation(p, pr)).map((p) => ({ p, r: E.evaluate(p, pr, t) }))
+      listingPrograms().filter((p) => pr.cats.includes(p.category) && E.matchesDiscoveryLocation(p, pr)).map((p) => ({ p, r: E.evaluate(p, pr, t) })), pr
     );
-    items.sort((a,b)=>(a.r.phase === "closed")-(b.r.phase === "closed") || (a.r.verdict === "mismatch")-(b.r.verdict === "mismatch") || E.locationOrder(a.p,pr)-E.locationOrder(b.p,pr));
     const match = items.filter((x) => x.r.verdict === "match" && x.r.phase !== "closed").length;
-    $("#reco-summary").textContent = `가능성 높음 ${match}건 · 전체 ${items.length}건`;
+    $("#reco-summary").textContent = `${listModeLabel()} · 가능성 높음 ${match}건 · 전체 ${items.length}건`;
     const visible = pageItems("reco", items);
     $("#reco-list").innerHTML = items.length
       ? visible.map((x, i) => cardHTML(x.p, x.r, i)).join("")
-      : emptyHTML("조건에 맞는 제도가 없어요", "관심 분야나 지역 조건을 넓혀 보세요.");
+      : emptyHTML(`조건에 맞는 ${listModeLabel()}를 찾지 못했어요`, "관심 분야나 지역 조건을 넓혀 보세요.");
   }
 
   /* ---------- 카드 ---------- */
@@ -347,7 +359,7 @@
     const pr = getProfile();
     const t = today();
     const q = exp.q.trim().toLowerCase();
-    let items = P.filter((p) =>
+    let items = listingPrograms().filter((p) =>
       (exp.cat === "all" || p.category === exp.cat) &&
       (exp.prov === "all" || p.provider === exp.prov) &&
       E.matchesDiscoveryQuery(p, q)
@@ -355,14 +367,14 @@
 
     if (pr && exp.fit) items = items.filter((x) => x.r.verdict !== "mismatch" && E.matchesDiscoveryLocation(x.p, pr));
     items = pr
-      ? E.rank(items)
+      ? E.rank(items, pr)
       : items.sort((a, b) => (a.p.applyEnd || "9999").localeCompare(b.p.applyEnd || "9999"));
 
-    $("#ex-count").textContent = `${items.length}건`;
+    $("#ex-count").textContent = `${listModeLabel()} ${items.length}건`;
     const visible = pageItems("ex", items);
     $("#ex-list").innerHTML = items.length
       ? visible.map((x, i) => cardHTML(x.p, x.r, i)).join("")
-      : emptyHTML("결과가 없어요", "조건을 조금 넓혀 보세요.",
+      : emptyHTML(`조건에 맞는 ${listModeLabel()}를 찾지 못했어요`, "조건을 조금 넓혀 보세요.",
         '<button type="button" class="btn small" data-reset>필터 초기화</button>');
   }
 
@@ -915,6 +927,10 @@
 
   /* ---------- 초기화 ---------- */
   function init() {
+    for (const selector of ["#reco-list", "#ex-list"]) {
+      $(selector).insertAdjacentHTML("beforebegin", '<p><button type="button" class="btn small" data-list-mode></button> <span role="status"></span></p>');
+    }
+    renderListModes();
     // 셀렉트 채우기
     $("#ex-cat").innerHTML = `<option value="all">전체 분야</option>` +
       E.ALL_CATS.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
@@ -1019,6 +1035,15 @@
       const t = e.target;
       const hit = (sel) => t.closest(sel);
       let el;
+      if (hit("[data-list-mode]")) {
+        demoLists = !demoLists;
+        pages.reco = pages.ex = 1;
+        renderListModes();
+        renderReco();
+        renderExplore();
+        updateLive();
+        return;
+      }
       if ((el = hit("[data-opening-id]"))) {
         const p = findProgram(el.dataset.openingId);
         if (!p) return;
