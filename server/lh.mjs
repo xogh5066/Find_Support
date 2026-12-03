@@ -18,7 +18,7 @@ function mapLhRegion(cnpNm = '') {
   for (const [kw, shortName] of regionMap) {
     if (cnpNm.includes(kw)) return [shortName];
   }
-  return null;
+  return ['전국'];
 }
 
 function formatLhDate(raw = '') {
@@ -44,15 +44,12 @@ function normalizeLhItem(item, todayStr) {
     provider: '중앙정부',
     org: `한국토지주택공사 (${regionName})`,
     amount: `${typeName} · 현재 상태: ${statusText}`,
-    statuses: null,
-    needsReview: true,
-    locationLabel: regionName === '전국' ? null : regionName,
-    regions: null,
-    locations: mapLhRegion(regionName),
-    districtSource: regionName + " " + title,
+    regionInput: {'공급 지역':String(item.CNP_CD_NM || '')},
+    statuses: ['대학생', '대학원생', '휴학생', '졸업·취업준비'],
+    regions: mapLhRegion(regionName),
     grades: null,
-    minAge: null,
-    maxAge: null,
+    minAge: 19,
+    maxAge: 39,
     minGpa: null,
     employment: 'any',
     householdTypes: null,
@@ -60,7 +57,7 @@ function normalizeLhItem(item, todayStr) {
     extraPerMember: 0,
     applyStart,
     applyEnd,
-    recurring: false,
+    recurring: !applyEnd,
     updatedAt: todayStr,
     url: item.DTL_URL || 'https://apply.lh.or.kr',
     channel: 'LH 청약플러스 온라인 신청',
