@@ -118,6 +118,24 @@
     }`;
   document.head.append(actionIconStyle);
 
+  const fadeButtons = document.createElement('style');
+  fadeButtons.textContent = `
+    .hero.sf-wave a.btn.big[href="#diagnose"], button.btn[data-opening-id], button.btn[data-list-mode]{
+      transition:background-color .28s ease,color .28s ease,border-color .28s ease;
+    }
+    @media(hover:hover){
+      .hero.sf-wave a.btn.big[href="#diagnose"]:hover, button.btn[data-opening-id]:not(:disabled):hover, button.btn[data-list-mode]:not(:disabled):hover{
+        background-color:#11101a;color:#fff;border-color:#625879;
+      }
+    }
+    .hero.sf-wave a.btn.big[href="#diagnose"]:focus-visible, button.btn[data-opening-id]:focus-visible, button.btn[data-list-mode]:focus-visible{
+      background-color:#11101a;color:#fff;border-color:#625879;outline:2px solid #8065db;outline-offset:2px;
+    }
+    @media(prefers-reduced-motion:reduce){
+      .hero.sf-wave a.btn.big[href="#diagnose"], button.btn[data-opening-id], button.btn[data-list-mode]{transition:none}
+    }`;
+  document.head.append(fadeButtons);
+
   const E = window.SF;
   const P = window.PROGRAMS;
   let demoLists = false;
