@@ -144,6 +144,7 @@ function normalizeGov24Item(item, detail = {}, todayStr) {
     provider: mapProvider(item['소관기관유형'], orgName),
     org: orgName,
     amount: benefitText.replace(/\s+/g, ' ').slice(0, 65) || '상세 공고 확인',
+    regionInput: {'지원대상':targetText,'선정기준':criteriaText,'서비스 참고 지역':String(detail['서비스 참고 지역'] || item['서비스 참고 지역'] || detail['서비스지역'] || item['서비스지역'] || ''),'문의처':String(detail['문의처'] || item['문의처'] || '')},
     statuses: mapStatuses(targetText, rawName),
     regions: null,
     needsReview: true,
