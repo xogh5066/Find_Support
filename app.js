@@ -314,7 +314,7 @@
           <span class="badge">${esc(p.category)}</span>
           <span class="badge">${E.PHASE_LABEL[phase]}</span>
           ${dday}
-          ${p.needsReview ? '<span class="badge warn">원문 확인 필요</span>' : ""}
+          ${r?.partialMatch ? '<span class="badge warn">남은 조건 확인 필요</span>' : p.needsReview ? '<span class="badge warn">원문 확인 필요</span>' : ""}
         </div>
         <div class="amount">💰 ${esc(p.amount)}</div>
         ${/^(lh|bokjiro|gov24)-/.test(p.id) ? `<div class="period">${p.id.startsWith("lh-") ? "공급 지역" : "서비스 참고 지역"}: ${esc(p.locationLabel || p.locations?.join(", ") || "원문 확인")} · 거주 자격은 원문 확인</div>` : ""}
