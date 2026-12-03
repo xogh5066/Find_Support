@@ -121,15 +121,15 @@
   const fadeButtons = document.createElement('style');
   fadeButtons.textContent = `
     @property --sf-fill { syntax:'<percentage>'; inherits:false; initial-value:0%; }
-    :is(.hero.sf-wave a.btn.big[href="#diagnose"],button.btn[data-opening-id],button.btn[data-list-mode],button.btn[data-remove],#ai-run,#wiz-reset) {
+    :is(.hero.sf-wave a.btn.big[href="#diagnose"],button.btn[data-opening-id],button.btn[data-list-mode],button.btn[data-remove],#restart,#wiz-reset) {
       --sf-fill:0%;
       background-image:linear-gradient(90deg,#fff var(--sf-fill),#18243b var(--sf-fill)),linear-gradient(90deg,#11101a var(--sf-fill),#f0f4ff var(--sf-fill));
       background-origin:border-box;background-clip:text,padding-box;color:transparent;
       transition:--sf-fill .38s cubic-bezier(.22,.7,.25,1);
     }
-    @media(hover:hover){:is(.hero.sf-wave a.btn.big[href="#diagnose"],button.btn[data-opening-id],button.btn[data-list-mode],button.btn[data-remove],#ai-run,#wiz-reset):not(:disabled):hover{--sf-fill:100%;color:transparent}}
-    :is(.hero.sf-wave a.btn.big[href="#diagnose"],button.btn[data-opening-id],button.btn[data-list-mode],button.btn[data-remove],#ai-run,#wiz-reset):focus-visible{--sf-fill:100%;color:transparent;outline:2px solid #8065db;outline-offset:2px}
-    @media(prefers-reduced-motion:reduce){:is(.hero.sf-wave a.btn.big[href="#diagnose"],button.btn[data-opening-id],button.btn[data-list-mode],button.btn[data-remove],#ai-run,#wiz-reset){transition:none}}
+    @media(hover:hover){:is(.hero.sf-wave a.btn.big[href="#diagnose"],button.btn[data-opening-id],button.btn[data-list-mode],button.btn[data-remove],#restart,#wiz-reset):not(:disabled):hover{--sf-fill:100%;color:transparent}}
+    :is(.hero.sf-wave a.btn.big[href="#diagnose"],button.btn[data-opening-id],button.btn[data-list-mode],button.btn[data-remove],#restart,#wiz-reset):focus-visible{--sf-fill:100%;color:transparent;outline:2px solid #8065db;outline-offset:2px}
+    @media(prefers-reduced-motion:reduce){:is(.hero.sf-wave a.btn.big[href="#diagnose"],button.btn[data-opening-id],button.btn[data-list-mode],button.btn[data-remove],#restart,#wiz-reset){transition:none}}
   `;
   document.head.append(fadeButtons);
 
