@@ -120,20 +120,17 @@
 
   const fadeButtons = document.createElement('style');
   fadeButtons.textContent = `
-    .hero.sf-wave a.btn.big[href="#diagnose"], button.btn[data-opening-id], button.btn[data-list-mode]{
-      transition:background-color .28s ease,color .28s ease,border-color .28s ease;
+    @property --sf-fill { syntax:'<percentage>'; inherits:false; initial-value:0%; }
+    :is(.hero.sf-wave a.btn.big[href="#diagnose"],button.btn[data-opening-id],button.btn[data-list-mode]) {
+      --sf-fill:0%;
+      background-image:linear-gradient(90deg,#fff var(--sf-fill),#18243b var(--sf-fill)),linear-gradient(90deg,#11101a var(--sf-fill),#f0f4ff var(--sf-fill));
+      background-origin:border-box;background-clip:text,padding-box;color:transparent;
+      transition:--sf-fill .38s cubic-bezier(.22,.7,.25,1);
     }
-    @media(hover:hover){
-      .hero.sf-wave a.btn.big[href="#diagnose"]:hover, button.btn[data-opening-id]:not(:disabled):hover, button.btn[data-list-mode]:not(:disabled):hover{
-        background-color:#11101a;color:#fff;border-color:#625879;
-      }
-    }
-    .hero.sf-wave a.btn.big[href="#diagnose"]:focus-visible, button.btn[data-opening-id]:focus-visible, button.btn[data-list-mode]:focus-visible{
-      background-color:#11101a;color:#fff;border-color:#625879;outline:2px solid #8065db;outline-offset:2px;
-    }
-    @media(prefers-reduced-motion:reduce){
-      .hero.sf-wave a.btn.big[href="#diagnose"], button.btn[data-opening-id], button.btn[data-list-mode]{transition:none}
-    }`;
+    @media(hover:hover){:is(.hero.sf-wave a.btn.big[href="#diagnose"],button.btn[data-opening-id],button.btn[data-list-mode]):not(:disabled):hover{--sf-fill:100%;color:transparent}}
+    :is(.hero.sf-wave a.btn.big[href="#diagnose"],button.btn[data-opening-id],button.btn[data-list-mode]):focus-visible{--sf-fill:100%;color:transparent;outline:2px solid #8065db;outline-offset:2px}
+    @media(prefers-reduced-motion:reduce){:is(.hero.sf-wave a.btn.big[href="#diagnose"],button.btn[data-opening-id],button.btn[data-list-mode]){transition:none}}
+  `;
   document.head.append(fadeButtons);
 
   const E = window.SF;
