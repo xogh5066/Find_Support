@@ -232,7 +232,17 @@
       .filter((x) => x.r.phase !== "closed");
     const match = items.filter((x) => x.r.verdict === "match").length;
     const check = items.filter((x) => x.r.verdict === "check").length;
-    $("#live").textContent = `${listModeLabel()} 기준 · 가능성 높음 ${match}건 · 확인 필요 ${check}건`;
+    const live = $("#live");
+    live.hidden = true;
+    const preview = $("#sf-live-preview");
+    if (!preview) return;
+    const top = E.rank(items.filter(x => x.r.verdict !== "mismatch"), pr).slice(0, 3);
+    const scope = `${listModeLabel()} · ${wiz.need || "지원 분야 미선택"}${pr.region ? ` · ${pr.region}${pr.district ? ` ${pr.district}` : ""}` : ""}`;
+    preview.innerHTML = `<div class="sf-preview-head"><strong>예상 지원사업</strong><span>${esc(scope)}</span></div>
+      ${!wiz.need ? '<p>지원 분야를 선택하면 예상 공고가 바로 보여요.</p>' : `
+      <div class="sf-preview-counts"><span>가능성 높음 <b>${match}건</b></span><span>확인 필요 <b>${check}건</b></span></div>
+      ${top.length ? `<ol>${top.map(x => `<li><span>${esc(x.p.name)}</span><small>${esc(x.r.label)}</small></li>`).join("")}</ol>` : '<p>현재 입력으로 표시할 후보가 없어요.</p>'}
+      <p>현재 입력과 불러온 공고 기준이며, 최종 신청 자격은 아니에요.</p>`}`;
   }
 
   const pages = { reco: 1, ex: 1 };
@@ -965,7 +975,7 @@
     const style = document.createElement("style");
     style.textContent = `#sf-ai-dialog{width:min(1120px,calc(100vw - 32px));max-height:90vh;max-height:90dvh;box-sizing:border-box;padding:18px;border:1px solid #dce5f2;border-radius:20px;color:#17263b;background:#fff;overflow:hidden} #sf-ai-dialog[open]{display:flex;flex-direction:column} #sf-ai-dialog::backdrop{background:#10244388} #sf-ai-dialog header{display:flex;align-items:center;justify-content:space-between;gap:8px} #sf-ai-dialog form{margin:0 0 0 auto} #sf-ai-title{margin:10px 0 8px;font-size:1.3rem;overflow-wrap:anywhere} #sf-ai-body{overflow:auto;min-height:0;overflow-wrap:anywhere} #sf-ai-body p{margin:6px 0 10px} .sf-ai-cards{padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px} .sf-ai-cards > li{min-width:0;padding:14px;border:1px solid #dce5f2;border-radius:12px;background:#f6f9fd} .sf-ai-facts{display:grid;gap:8px;margin:12px 0} .sf-ai-facts div{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:8px} .sf-ai-facts dt{font-weight:700} .sf-ai-facts dd{margin:0} #sf-ai-back[hidden]{display:none}`;
     style.textContent += `#sf-ai-loading{width:min(340px,calc(100vw - 32px));box-sizing:border-box;padding:24px 18px;text-align:center;border:1px solid #dce5f2;border-radius:20px;background:#fff;color:#17263b} #sf-ai-loading::backdrop{background:#10244388} #sf-ai-loading h2{font-size:1.25rem;margin:0 0 6px} #sf-ai-loading p{margin:0;color:#465a72;font-size:.9rem} .sf-ai-spinner{width:76px;height:76px;position:relative;margin:0 auto 14px} .sf-ai-spinner i{position:absolute;top:32px;left:32px;width:12px;height:12px;border-radius:50%;background:#1767ad;transform:rotate(calc(var(--step)*45deg)) translateY(-27px);animation:sf-ai-dot 1s linear infinite;animation-delay:calc(var(--step)*-125ms)} @keyframes sf-ai-dot{0%{opacity:1}100%{opacity:.18}} @media(prefers-reduced-motion:reduce){.sf-ai-spinner i{animation:none;opacity:.5}}`;
-    style.textContent += `#alert-area .sf-alert-pages{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:4px 0 0;font-size:.875rem} #alert-area .sf-alert-pages .btn{min-height:32px} @media(min-width:721px){.sf-workspace #diagnose,.sf-workspace #ai{align-self:stretch;min-width:0;display:flex;flex-direction:column;padding-block:22px} .sf-workspace #diagnose>.panel-head,.sf-workspace #ai>.panel-head{align-items:flex-start;min-height:72px} .sf-workspace #diagnose>.actions{margin-top:auto;padding-top:18px}}`;
+    style.textContent += `#alert-area .sf-alert-pages{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:4px 0 0;font-size:.875rem} #alert-area .sf-alert-pages .btn{min-height:32px} @media(min-width:721px){.sf-workspace #diagnose,.sf-workspace #ai{align-self:start;min-width:0;padding-block:22px} .sf-workspace #diagnose>.panel-head,.sf-workspace #ai>.panel-head{align-items:flex-start;min-height:72px} .sf-workspace #diagnose>.actions{margin-top:16px;padding-top:0}}`;
     document.head.append(style);
     $("#ai-status").insertAdjacentHTML("afterend", `<div role="group" aria-label="AI 상담 공고 종류">
       <button type="button" class="btn small on" data-ai-mode="live" aria-pressed="true">실제 공고</button>
@@ -1028,6 +1038,10 @@
     // Keep previous answers, but always open at the first question.
     wiz.step = 0;
 
+    $("#wiz-next").closest(".actions").insertAdjacentHTML("afterend", '<aside id="sf-live-preview" aria-label="예상 지원사업"></aside>');
+    const previewStyle = document.createElement("style");
+    previewStyle.textContent = `#live[hidden]{display:none} #sf-live-preview{margin-top:16px;padding:14px;border:1px solid #dce8f8;border-radius:14px;background:#f5f9ff;color:#172b46} .sf-preview-head,.sf-preview-counts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px} .sf-preview-head span,#sf-live-preview p{font-size:.82rem;color:#475c76} #sf-live-preview p{margin:8px 0 0} .sf-preview-counts{margin-top:9px} .sf-preview-counts span{padding:4px 8px;border-radius:8px;background:#e4efff;font-size:.85rem} .sf-preview-counts span+span{background:#fff0d3} #sf-live-preview ol{list-style:none;padding:0;margin:8px 0 0} #sf-live-preview li{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:5px 0;border-top:1px solid #dde8f6;font-size:.85rem;overflow-wrap:anywhere} #sf-live-preview small{white-space:nowrap;color:#475c76}`;
+    document.head.append(previewStyle);
     renderWizard();
     if (saved && saved.saved) renderReco();
 
