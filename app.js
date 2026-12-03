@@ -730,7 +730,8 @@
   }
 
   /* ---------- AI 맞춤 상담 ---------- */
-  const AI = { memos: [], busy: false };
+  const AI = { memos: [], busy: false, mode: "live" };
+  const aiModeLabel = () => AI.mode === "demo" ? "시연용 공고" : "실제 공고";
   const MEMO_MAX_COUNT = 10;
   const MEMO_MAX_CHARS = 2000;
 
@@ -760,6 +761,7 @@
   function setBusy(on) {
     const btn = $("#ai-run");
     btn.disabled = on;
+    $$("[data-ai-mode]").forEach(button => { button.disabled = on; });
     btn.textContent = on ? "분석 중…" : "AI에게 진단 받기";
   }
 
@@ -779,16 +781,17 @@
   function renderFallback(pr, message) {
     const out = $("#ai-result");
     const t = today();
-    const steps = E.answerNextSteps(pr, P, t);
+    const programs = P.filter(p => isDemo(p) === (AI.mode === "demo"));
+    const steps = E.answerNextSteps(pr, programs, t);
     const top = E.rank(
-      P.filter((p) => pr.cats.includes(p.category) && E.matchesDiscoveryLocation(p, pr)).map((p) => ({ p, r: E.evaluate(p, pr, t) }))
+      programs.filter((p) => pr.cats.includes(p.category) && E.matchesDiscoveryLocation(p, pr)).map((p) => ({ p, r: E.evaluate(p, pr, t) }))
     ).filter((x) => x.r.phase !== "closed" && x.r.verdict !== "mismatch").slice(0, 3);
 
     out.hidden = false;
     out.innerHTML = `
       <div class="ai-card fallback">
         <p class="ai-note">${esc(message)}</p>
-        <h3>규칙 기반 안내</h3>
+        <h3>${aiModeLabel()} · 규칙 기반 안내</h3>
         <p>${esc(steps.text)}</p>
         ${steps.steps.length ? `<ol class="steps">${steps.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}
         ${top.length ? `<h4>우선 볼 제도</h4><ul class="plain">${top.map((x) =>
@@ -813,7 +816,7 @@
     out.innerHTML = `
       <div class="ai-card">
         <div class="ai-head">
-          <span class="ai-badge">AI 진단</span>
+          <span class="ai-badge">AI 진단 · ${aiModeLabel()}</span>
           <span class="muted">${esc(data.model)} · ${esc(when)}</span>
         </div>
         <p class="ai-summary">${esc(a.summary)}</p>
@@ -857,6 +860,7 @@
 
     const pr = buildProfile(raw?.saved ? raw : {});
     const body = {
+      dataMode: AI.mode,
       profile: {
         need: raw?.saved ? raw.need : null, status: pr.status, grade: pr.grade, region: pr.region, district: pr.district, age: pr.age,
         household: pr.household, size: raw?.saved ? pr.size : null, income: pr.income, gpa: pr.gpa, employed: pr.employed
@@ -875,7 +879,10 @@
         body: JSON.stringify(body)
       });
       const data = await res.json().catch(() => ({}));
-      if (res.ok) renderAi(data);
+      if (res.ok && data.dataMode === AI.mode && data.noPrograms) {
+        $("#ai-result").innerHTML = `<p class="ai-note">현재 조회된 ${aiModeLabel()}가 없어요. 다른 종류의 공고를 대신 추천하지 않습니다.</p>`;
+      } else if (res.ok && data.dataMode === AI.mode) renderAi(data);
+      else if (res.ok) renderFallback(pr, "서버의 상담 모드를 확인하지 못해 규칙 기반 안내를 보여드려요.");
       else renderFallback(pr, errorMessage(data.error));
     } catch (e) {
       renderFallback(pr, "AI 서버에 연결하지 못했어요. 터미널에서 npm start로 서버를 실행해 주세요. 지금은 규칙 기반 안내를 보여드려요.");
@@ -904,6 +911,28 @@
   }
 
   function initAi() {
+    $("#ai-status").insertAdjacentHTML("afterend", `<div role="group" aria-label="AI 상담 공고 종류">
+      <button type="button" class="btn small on" data-ai-mode="live" aria-pressed="true">실제 공고</button>
+      <button type="button" class="btn small" data-ai-mode="demo" aria-pressed="false">시연용 공고</button>
+      <p id="ai-mode-note" role="status">실제 공고만 상담에 사용합니다.</p>
+    </div>`);
+    $("#ai-mode-note").parentElement.addEventListener("click", e => {
+      const button = e.target.closest("[data-ai-mode]");
+      if (!button || AI.busy || button.dataset.aiMode === AI.mode) return;
+      AI.mode = button.dataset.aiMode;
+      $$("[data-ai-mode]").forEach(b => {
+        const selected = b.dataset.aiMode === AI.mode;
+        b.classList.toggle("on", selected);
+        b.setAttribute("aria-pressed", String(selected));
+      });
+      $("#ai-mode-note").textContent = AI.mode === "demo"
+        ? "가상 공고만 상담에 사용합니다. 실제로 신청할 수 없어요. 다시 진단을 눌러 주세요."
+        : "실제 공고만 상담에 사용합니다. 다시 진단을 눌러 주세요.";
+      $("#ai-result").hidden = true;
+      $("#ai-result").replaceChildren();
+      if ($("#ai-tips-dialog")?.open) $("#ai-tips-dialog").close();
+      $("#ai-tips-body")?.replaceChildren();
+    });
     AI.memos = load(K.memos, []);
     renderMemos();
     $("#memo-add").addEventListener("click", addMemo);
