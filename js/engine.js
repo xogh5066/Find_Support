@@ -12,6 +12,7 @@
     check: "서류·정보 확인 필요",
     mismatch: "조건 일부 불충족"
   };
+  const PUBLIC_MATCH_THRESHOLD = 0.65;
   const VERDICT_ORDER = { match: 0, check: 1, mismatch: 2 };
   const PHASE_LABEL = { open: "신청 중", upcoming: "신청 예정", closed: "마감", always: "상시 모집" };
   const STAGES = ["관심등록", "서류준비", "신청완료", "결과대기", "선정", "탈락"];
@@ -55,7 +56,7 @@
 
   /**
    * 한 제도에 대해 사용자 정보를 판정한다.
-   * 판정 우선순위: 하나라도 불충족 → mismatch, 정보 부족 → check, 모두 충족 → match
+   * 판정 우선순위: 명시 조건 불일치 → mismatch, API는 확인 근거 비율, 시연은 기존 조건 비교
    */
   function evaluate(p, pr, today) {
     pr = pr || {};
@@ -89,7 +90,7 @@
         `대상 시·군·구: ${allowedDistricts.join(", ")}`, "거주 시·군·구를 선택하면 확인할 수 있어요");
     }
 
-    // 원문 검수가 끝나지 않은 항목은 항상 '확인 필요'로 표시
+    // 원문 확인은 미확인 항목으로 남기며 충족 점수에 넣지 않는다
     if (p.needsReview) {
       checks.push({ key: "source", label: "공고 원문", ok: null, detail: "대상 조건은 공고 원문에서 확인해야 해요" });
     }
@@ -136,7 +137,15 @@
 
     const fails = checks.filter((c) => c.ok === false);
     const unknown = checks.filter((c) => c.ok === null);
-    const verdict = fails.length ? "mismatch" : unknown.length ? "check" : "match";
+    const isPublic = /^(lh|bokjiro|gov24)-/.test(p.id || "") && p.dataKind !== "demo";
+    // API 지역은 공급·서비스 범위일 수 있으므로 적합도 가점으로 쓰지 않는다.
+    const evidence = isPublic ? checks.filter(c => c.key !== "region") : [];
+    const matchedCount = evidence.filter(c => c.ok === true).length;
+    const checkedCount = evidence.length;
+    const canPromote = matchedCount >= 2 && matchedCount / checkedCount >= PUBLIC_MATCH_THRESHOLD;
+    const verdict = fails.length ? "mismatch" : isPublic
+      ? (canPromote ? "match" : "check")
+      : (unknown.length ? "check" : "match");
     const passes = checks.filter((c) => c.ok === true).map((c) => c.detail);
 
     const reason = fails.length
@@ -147,6 +156,7 @@
 
     return {
       verdict,
+      partialMatch: isPublic && verdict === "match" && unknown.length > 0,
       label: VERDICT_LABEL[verdict],
       checks,
       reason,
