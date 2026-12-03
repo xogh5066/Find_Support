@@ -762,7 +762,7 @@
     const btn = $("#ai-run");
     btn.disabled = on;
     $$("[data-ai-mode]").forEach(button => { button.disabled = on; });
-    btn.textContent = on ? "분석 중…" : "AI에게 진단 받기";
+    btn.textContent = on ? "잠시만 기다려 주세요…" : "AI에게 진단 받기";
   }
 
   const skeletonHTML = () => `
@@ -799,51 +799,80 @@
       </div>`;
   }
 
-  function renderAi(data) {
+  function showAiResult(summary, listHTML, detailFor) {
     const out = $("#ai-result");
-    const byId = new Map((data.candidates || []).map((c) => [c.id, c]));
-    const a = data.advice;
-    const nameOf = (id) => (byId.get(id) ? byId.get(id).name : "제도");
-    const linkOf = (id) => {
-      const c = byId.get(id);
-      return c && c.url ? `<a class="ai-link" href="${esc(c.url)}" target="_blank" rel="noopener">공고 원문 ↗</a>` : "";
+    const dialog = $("#sf-ai-dialog");
+    const title = $("#sf-ai-title");
+    const body = $("#sf-ai-body");
+    const back = $("#sf-ai-back");
+    let returnId;
+    let returnScroll = 0;
+    function showList(restore = false) {
+      title.textContent = "AI 맞춤 상담 결과";
+      back.hidden = true;
+      body.innerHTML = listHTML;
+      if (restore) {
+        const previous = Array.from(body.querySelectorAll("[data-ai-detail]")).find(b => b.dataset.aiDetail === returnId);
+        (previous || title).focus({preventScroll:true});
+      } else title.focus({preventScroll:true});
+      body.scrollTop = restore ? returnScroll : 0;
+    }
+    body.onclick = e => {
+      const button = e.target.closest("[data-ai-detail]");
+      if (!button || !detailFor) return;
+      const details = detailFor(button.dataset.aiDetail);
+      if (!details) return;
+      returnId = button.dataset.aiDetail;
+      returnScroll = body.scrollTop;
+      title.textContent = details.title;
+      body.innerHTML = details.html;
+      back.hidden = false;
+      title.focus({preventScroll:true});
+      body.scrollTop = 0;
     };
-    const when = new Date(data.generatedAt).toLocaleString("ko-KR");
-
-    const tips = new Map((a.tips || []).map(x=>[x.programId,x.text]));
-    $("#ai-tips-body").innerHTML = `<ol class="ai-tips-list">${a.priority.map(x=>`<li><h3>${esc(nameOf(x.programId))}</h3>${tips.has(x.programId)?`<p><strong>AI 조언:</strong> ${esc(tips.get(x.programId))}</p>`:""}<p><strong>먼저 할 일:</strong> ${esc(x.firstAction||x.nextAction)}</p>${x.pending?.length?`<p><strong>확인할 조건:</strong> ${x.pending.map(esc).join(', ')}</p>`:""}</li>`).join("")}</ol><p class="muted">${tips.size ? "AI 조언은 참고용이며 별도로 교차 검증한 문장이 아닙니다." : "공고 데이터에 기록된 다음 행동만 표시합니다."} ${esc(data.disclaimer)}</p>`;
+    back.onclick = () => showList(true);
     out.hidden = false;
-    out.innerHTML = `
-      <div class="ai-card">
-        <div class="ai-head">
-          <span class="ai-badge">AI 진단 · ${aiModeLabel()}</span>
-          <span class="muted">${esc(data.model)} · ${esc(when)}</span>
-        </div>
-        <p class="ai-summary">${esc(a.summary)}</p>
-        ${a.priority.length ? `<button type="button" class="btn primary" id="ai-tips-open" aria-haspopup="dialog">${tips.size ? "AI의 추천" : "신청 준비 안내"}</button>` : ""}
+    out.innerHTML = `<div class="ai-card"><span class="ai-badge">${aiModeLabel()}</span>
+      <p>${esc(summary)}</p><button type="button" class="btn primary" id="sf-ai-open" aria-haspopup="dialog">결과 다시 보기</button></div>`;
+    const open = () => {
+      if (!dialog.open) dialog.showModal();
+      showList();
+    };
+    $("#sf-ai-open").onclick = open;
+    dialog.onclose = () => $("#sf-ai-open")?.focus({preventScroll:true});
+    open();
+  }
 
-        ${a.priority.length ? `<h4>먼저 확인할 공고</h4><p class="muted">지원 목적, 모집 상태, 확인된 조건과 마감일을 기준으로 정리했어요.</p>` : ""}
-        ${a.priority.length ? `<ol class="ai-priority">${a.priority.map((x, i) => `
-          <li style="--i:${i}">
-            <b>${esc(nameOf(x.programId))}</b>
-            <p>${esc(x.status||x.reason)}</p>
-            ${x.firstAction ? `<dl class="ai-action-list"><dt>먼저 할 일</dt><dd>${esc(x.firstAction)}</dd><dt>마감일</dt><dd>${esc(x.deadline)}</dd><dt>준비 서류</dt><dd>${esc(x.documents)}</dd>${x.pending?.length?`<dt>확인할 조건</dt><dd>${x.pending.map(esc).join(', ')}</dd>`:''}</dl>` : `<p>${esc(x.nextAction)}</p>`}
-            <button type="button" class="btn small" data-opening-id="${esc(x.programId)}" aria-haspopup="dialog">자세히 보기</button>
-            ${linkOf(x.programId)}
-          </li>`).join("")}</ol>` : (a.missingInfo.length ? "" : `<p class="muted">지원사업 탐색에서 조건을 바꿔 다시 찾아볼 수 있어요.</p>`)}
-
-        ${a.urgentDeadlines.length ? `<h4>마감 임박</h4><ul class="plain urgent-list">${a.urgentDeadlines.map((x) =>
-          `<li><b>${esc(nameOf(x.programId))}</b> — ${esc(x.message)}</li>`).join("")}</ul>` : ""}
-
-        ${a.missingInfo.length ? `<h4>더 알려주면 좋은 정보</h4><ul class="plain">${a.missingInfo.map((s) =>
-          `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
-
-        ${a.cautions.length ? `<h4>주의</h4><ul class="plain caution">${a.cautions.map((s) =>
-          `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
-
-        <p class="disclaimer">${esc(data.disclaimer)}</p>
-      </div>`;
-    $("#ai-tips-open")?.addEventListener("click", () => $("#ai-tips-dialog").showModal());
+  function renderAi(data) {
+    const byId = new Map((data.candidates || []).map(c => [c.id, c]));
+    const a = data.advice;
+    const tips = new Map((a.tips || []).map(x => [x.programId, x.text]));
+    const nameOf = id => byId.get(id)?.name || findProgram(id)?.name || "지원 공고";
+    const notes = (title, values) => values?.length ? `<h4>${title}</h4><ul>${values.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+    const list = `<p><strong>${aiModeLabel()}</strong> · ${esc(data.model || "AI 상담")}</p>
+      ${AI.mode === "demo" ? '<p>실제로 신청할 수 없는 가상 공고입니다.</p>' : ''}
+      <p>${esc(a.summary)}</p>
+      ${a.priority.length ? `<h3>먼저 확인할 공고</h3><ol class="sf-ai-cards">${a.priority.map((x, i) => `
+        <li><strong>${i + 1}. ${esc(nameOf(x.programId))}</strong>
+          <p>${esc(x.status || x.reason || "")}</p>
+          <button type="button" class="btn small" data-ai-detail="${esc(x.programId)}">자세히 보기 <span aria-hidden="true">›</span></button></li>`).join("")}</ol>` : ''}
+      ${notes("마감 임박", a.urgentDeadlines?.map(x => `${nameOf(x.programId)} — ${x.message}`))}
+      ${notes("더 알려주면 좋은 정보", a.missingInfo)}${notes("주의", a.cautions)}
+      <p class="muted">${esc(data.disclaimer || "")}</p>`;
+    showAiResult(a.priority.length ? `먼저 확인할 공고 ${a.priority.length}건을 정리했어요.` : "상담 결과를 확인해 주세요.", list, id => {
+      const x = a.priority.find(item => item.programId === id);
+      if (!x) return null;
+      const rawUrl = byId.get(id)?.url || findProgram(id)?.url;
+      let url;
+      try { const u = new URL(rawUrl); if (["https:", "http:"].includes(u.protocol)) url = u.href; } catch {}
+      const pairs = [["먼저 할 일", x.firstAction || x.nextAction], ["마감일", x.deadline], ["준비 서류", x.documents]];
+      return {title: nameOf(id), html: `<p><strong>${aiModeLabel()}</strong> · ${esc(x.status || x.reason || "")}</p>
+        <dl class="sf-ai-facts">${pairs.map(([label, value]) => `<div><dt>${label}</dt><dd>${esc(value || "미확인")}</dd></div>`).join("")}</dl>
+        ${notes("확인할 조건", x.pending)}
+        ${tips.has(id) ? `<h4>AI 조언</h4><p>${esc(tips.get(id))}</p><p class="muted">AI 조언은 참고용이며 별도로 교차 검증한 문장이 아닙니다.</p>` : ''}
+        ${AI.mode === "demo" ? '<p>시연용 공고는 실제로 신청할 수 없어요.</p>' : url ? `<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener noreferrer">공고 원문 보기 ↗</a>` : '<p class="muted">연결할 공식 원문 링크가 제공되지 않았어요.</p>'}
+        <p class="muted">${esc(data.disclaimer || "")}</p>`};
+    });
   }
 
   $("#ai-example").addEventListener("click", () => {
@@ -870,8 +899,10 @@
 
     AI.busy = true;
     setBusy(true);
-    $("#ai-result").hidden = false;
-    $("#ai-result").innerHTML = skeletonHTML();
+    const loading = $("#sf-ai-loading");
+    $("#ai-result").hidden = true;
+    $("#ai-result").replaceChildren();
+    loading.showModal();
     try {
       const res = await fetch("/api/advise", {
         method: "POST",
@@ -879,6 +910,7 @@
         body: JSON.stringify(body)
       });
       const data = await res.json().catch(() => ({}));
+      loading.close();
       if (res.ok && data.dataMode === AI.mode && data.noPrograms) {
         $("#ai-result").innerHTML = `<p class="ai-note">현재 조회된 ${aiModeLabel()}가 없어요. 다른 종류의 공고를 대신 추천하지 않습니다.</p>`;
       } else if (res.ok && data.dataMode === AI.mode) renderAi(data);
@@ -887,6 +919,7 @@
     } catch (e) {
       renderFallback(pr, "AI 서버에 연결하지 못했어요. 터미널에서 npm start로 서버를 실행해 주세요. 지금은 규칙 기반 안내를 보여드려요.");
     } finally {
+      if (loading.open) loading.close();
       AI.busy = false;
       setBusy(false);
     }
@@ -911,6 +944,19 @@
   }
 
   function initAi() {
+    document.body.insertAdjacentHTML("beforeend", `<dialog id="sf-ai-loading" aria-labelledby="sf-ai-loading-title" aria-describedby="sf-ai-loading-note">
+      <div class="sf-ai-spinner" aria-hidden="true">${Array.from({length: 8}, (_, i) => `<i style="--step:${i}"></i>`).join("")}</div>
+      <h2 id="sf-ai-loading-title">잠시만 기다려 주세요</h2><p id="sf-ai-loading-note">선택한 공고를 바탕으로 상담 결과를 정리하고 있어요.</p>
+    </dialog><dialog id="sf-ai-dialog" aria-labelledby="sf-ai-title">
+      <header><button type="button" class="btn small" id="sf-ai-back" hidden>‹ 목록으로</button>
+      <form method="dialog"><button class="btn small">닫기</button></form></header>
+      <h2 id="sf-ai-title" tabindex="-1">AI 맞춤 상담 결과</h2><div id="sf-ai-body"></div>
+    </dialog>`);
+    $("#sf-ai-loading").addEventListener("cancel", e => e.preventDefault());
+    const style = document.createElement("style");
+    style.textContent = `#sf-ai-dialog{width:min(560px,calc(100vw - 24px));max-height:85vh;max-height:85dvh;box-sizing:border-box;padding:18px;border:1px solid #dce5f2;border-radius:20px;color:#17263b;background:#fff;overflow:hidden} #sf-ai-dialog[open]{display:flex;flex-direction:column} #sf-ai-dialog::backdrop{background:#10244388} #sf-ai-dialog header{display:flex;align-items:center;justify-content:space-between;gap:8px} #sf-ai-dialog form{margin:0 0 0 auto} #sf-ai-title{margin:10px 0 8px;font-size:1.3rem;overflow-wrap:anywhere} #sf-ai-body{overflow:auto;min-height:0;overflow-wrap:anywhere} #sf-ai-body p{margin:6px 0 10px} .sf-ai-cards{padding:0;list-style:none;display:grid;gap:8px} .sf-ai-cards li{padding:12px;border:1px solid #dce5f2;border-radius:12px;background:#f6f9fd} .sf-ai-facts{display:grid;gap:8px;margin:12px 0} .sf-ai-facts div{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:8px} .sf-ai-facts dt{font-weight:700} .sf-ai-facts dd{margin:0} #sf-ai-back[hidden]{display:none}`;
+    style.textContent += `#sf-ai-loading{width:min(340px,calc(100vw - 32px));box-sizing:border-box;padding:24px 18px;text-align:center;border:1px solid #dce5f2;border-radius:20px;background:#fff;color:#17263b} #sf-ai-loading::backdrop{background:#10244388} #sf-ai-loading h2{font-size:1.25rem;margin:0 0 6px} #sf-ai-loading p{margin:0;color:#465a72;font-size:.9rem} .sf-ai-spinner{width:76px;height:76px;position:relative;margin:0 auto 14px} .sf-ai-spinner i{position:absolute;top:32px;left:32px;width:12px;height:12px;border-radius:50%;background:#1767ad;transform:rotate(calc(var(--step)*45deg)) translateY(-27px);animation:sf-ai-dot 1s linear infinite;animation-delay:calc(var(--step)*-125ms)} @keyframes sf-ai-dot{0%{opacity:1}100%{opacity:.18}} @media(prefers-reduced-motion:reduce){.sf-ai-spinner i{animation:none;opacity:.5}}`;
+    document.head.append(style);
     $("#ai-status").insertAdjacentHTML("afterend", `<div role="group" aria-label="AI 상담 공고 종류">
       <button type="button" class="btn small on" data-ai-mode="live" aria-pressed="true">실제 공고</button>
       <button type="button" class="btn small" data-ai-mode="demo" aria-pressed="false">시연용 공고</button>
@@ -930,8 +976,8 @@
         : "실제 공고만 상담에 사용합니다. 다시 진단을 눌러 주세요.";
       $("#ai-result").hidden = true;
       $("#ai-result").replaceChildren();
-      if ($("#ai-tips-dialog")?.open) $("#ai-tips-dialog").close();
-      $("#ai-tips-body")?.replaceChildren();
+      if ($("#sf-ai-dialog")?.open) $("#sf-ai-dialog").close();
+      $("#sf-ai-body").replaceChildren();
     });
     AI.memos = load(K.memos, []);
     renderMemos();
