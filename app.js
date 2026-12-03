@@ -526,7 +526,9 @@
   }
 
   /* ---------- 알림 · 배너 ---------- */
-  function renderAlerts() {
+  const ALERT_PAGE_SIZE = 4;
+  let alertPage = 1;
+  function renderAlerts(focusDelta = 0) {
     const t = today();
     const pr = getProfile();
     const items = [];
@@ -557,12 +559,20 @@
 
     const box = $("#alert-area");
     box.hidden = !items.length;
-    box.innerHTML = items.map((a) => `
+    const total = Math.max(1, Math.ceil(items.length / ALERT_PAGE_SIZE));
+    alertPage = Math.max(1, Math.min(total, alertPage));
+    const start = (alertPage - 1) * ALERT_PAGE_SIZE;
+    box.innerHTML = items.slice(start, start + ALERT_PAGE_SIZE).map((a) => `
       <div class="alert ${a.urgent ? "urgent" : ""}">
         <span class="icon">${a.icon}</span>
         <div class="alert-copy">${esc(a.text)}<small>${esc(a.sub)}</small></div>
         ${a.id ? `<button type="button" class="btn small alert-detail" data-opening-id="${esc(a.id)}">자세히 보기</button>` : ""}
-      </div>`).join("");
+      </div>`).join("") + (total > 1 ? `<nav class="sf-alert-pages" aria-label="상단 알림 페이지">
+        <button type="button" class="btn small" data-alert-page="-1" ${alertPage === 1 ? "disabled" : ""}>이전</button>
+        <span role="status" tabindex="-1">${alertPage} / ${total} 페이지 · 총 ${items.length}건</span>
+        <button type="button" class="btn small" data-alert-page="1" ${alertPage === total ? "disabled" : ""}>다음</button>
+      </nav>` : "");
+    if (focusDelta) (box.querySelector(`[data-alert-page="${focusDelta}"]:not(:disabled)`) || box.querySelector('.sf-alert-pages [role="status"]'))?.focus({preventScroll:true});
   }
 
   function notifyOnce(p, l) {
@@ -955,6 +965,7 @@
     const style = document.createElement("style");
     style.textContent = `#sf-ai-dialog{width:min(1120px,calc(100vw - 32px));max-height:90vh;max-height:90dvh;box-sizing:border-box;padding:18px;border:1px solid #dce5f2;border-radius:20px;color:#17263b;background:#fff;overflow:hidden} #sf-ai-dialog[open]{display:flex;flex-direction:column} #sf-ai-dialog::backdrop{background:#10244388} #sf-ai-dialog header{display:flex;align-items:center;justify-content:space-between;gap:8px} #sf-ai-dialog form{margin:0 0 0 auto} #sf-ai-title{margin:10px 0 8px;font-size:1.3rem;overflow-wrap:anywhere} #sf-ai-body{overflow:auto;min-height:0;overflow-wrap:anywhere} #sf-ai-body p{margin:6px 0 10px} .sf-ai-cards{padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px} .sf-ai-cards > li{min-width:0;padding:14px;border:1px solid #dce5f2;border-radius:12px;background:#f6f9fd} .sf-ai-facts{display:grid;gap:8px;margin:12px 0} .sf-ai-facts div{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:8px} .sf-ai-facts dt{font-weight:700} .sf-ai-facts dd{margin:0} #sf-ai-back[hidden]{display:none}`;
     style.textContent += `#sf-ai-loading{width:min(340px,calc(100vw - 32px));box-sizing:border-box;padding:24px 18px;text-align:center;border:1px solid #dce5f2;border-radius:20px;background:#fff;color:#17263b} #sf-ai-loading::backdrop{background:#10244388} #sf-ai-loading h2{font-size:1.25rem;margin:0 0 6px} #sf-ai-loading p{margin:0;color:#465a72;font-size:.9rem} .sf-ai-spinner{width:76px;height:76px;position:relative;margin:0 auto 14px} .sf-ai-spinner i{position:absolute;top:32px;left:32px;width:12px;height:12px;border-radius:50%;background:#1767ad;transform:rotate(calc(var(--step)*45deg)) translateY(-27px);animation:sf-ai-dot 1s linear infinite;animation-delay:calc(var(--step)*-125ms)} @keyframes sf-ai-dot{0%{opacity:1}100%{opacity:.18}} @media(prefers-reduced-motion:reduce){.sf-ai-spinner i{animation:none;opacity:.5}}`;
+    style.textContent += `#alert-area .sf-alert-pages{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:4px 0 0;font-size:.875rem} #alert-area .sf-alert-pages .btn{min-height:32px} @media(min-width:721px){.sf-workspace #diagnose,.sf-workspace #ai{align-self:stretch;min-width:0;display:flex;flex-direction:column;padding-block:22px} .sf-workspace #diagnose>.panel-head,.sf-workspace #ai>.panel-head{align-items:flex-start;min-height:72px} .sf-workspace #diagnose>.actions{margin-top:auto;padding-top:18px}}`;
     document.head.append(style);
     $("#ai-status").insertAdjacentHTML("afterend", `<div role="group" aria-label="AI 상담 공고 종류">
       <button type="button" class="btn small on" data-ai-mode="live" aria-pressed="true">실제 공고</button>
@@ -1125,6 +1136,12 @@
         const pr = getProfile();
         tpl.innerHTML = cardHTML(p, pr ? E.evaluate(p, pr, today()) : null, 0);
         document.dispatchEvent(new CustomEvent("sf:open-program", {detail: {card: tpl.content.firstElementChild, trigger: el}}));
+        return;
+      }
+      if ((el = hit("[data-alert-page]"))) {
+        const delta = Number(el.dataset.alertPage);
+        alertPage += delta;
+        renderAlerts(delta);
         return;
       }
       if ((el = hit("[data-page-list]"))) {
