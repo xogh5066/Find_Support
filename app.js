@@ -1,6 +1,70 @@
 (function () {
   "use strict";
 
+  const surface = document.querySelector('.hero');
+  if (surface) {
+    const style = document.createElement('style');
+    style.textContent = `
+      .hero.sf-wave{position:relative;isolation:isolate;overflow:hidden;background:#050408;color:#f8f6ff}
+      .hero.sf-wave::before,.hero.sf-wave::after{display:none}
+      .hero.sf-wave .hero-inner{position:relative;z-index:2;grid-template-columns:minmax(0,1fr)}
+      @media(min-width:850px){.hero.sf-wave .hero-inner{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}}
+      .hero.sf-wave h1{color:#fff}.hero.sf-wave h1 span{color:#c4afff}
+      .hero.sf-wave .hero-sub,.hero.sf-wave .notice,.hero.sf-wave .eyebrow{color:#e0d9ef}
+      .sf-wave-canvas,.sf-wave-shade{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+      .sf-wave-canvas{display:block;z-index:0;background:radial-gradient(ellipse at 78% 42%,#2b1850,#050408 74%)}
+      .sf-wave-shade{z-index:1;background:linear-gradient(90deg,#050408 0%,#050408e8 28%,#0504085c 55%,transparent 78%)}
+      @media(max-width:650px){.sf-wave-shade{background:linear-gradient(90deg,#050408ef,#05040895)}}`;
+    document.head.append(style);
+    surface.classList.add('sf-wave');
+    const canvas = document.createElement('canvas'), shade = document.createElement('span');
+    canvas.className='sf-wave-canvas'; shade.className='sf-wave-shade';
+    canvas.setAttribute('aria-hidden','true'); shade.setAttribute('aria-hidden','true');
+    surface.prepend(canvas,shade);
+    const ctx=canvas.getContext('2d');
+    if(ctx){
+      const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+      let w=1,h=1,px=.72,py=.42,tx=px,ty=py,frame=0;
+      function paint(ms){
+        frame=0;
+        const t=reduce.matches?0:ms*.00032;
+        px+=(tx-px)*.075; py+=(ty-py)*.075;
+        ctx.fillStyle='#050408'; ctx.fillRect(0,0,w,h);
+        const glow=ctx.createRadialGradient(px*w,py*h,0,px*w,py*h,Math.max(w,h)*.51);
+        glow.addColorStop(0,'rgba(110,75,255,.42)');glow.addColorStop(1,'rgba(25,10,58,0)');
+        ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
+        for(let i=0;i<100;i++){
+          const v=i/99;
+          const g=ctx.createLinearGradient(w*.22,0,w,0);
+          g.addColorStop(0,'rgba(80,40,160,0)');
+          g.addColorStop(.42,`rgba(132,78,255,${.22+.34*Math.pow(Math.sin(i*.39),2)})`);
+          g.addColorStop(.73,`rgba(224,222,255,${.22+.60*Math.pow(Math.sin(i*.39),2)})`);
+          g.addColorStop(1,'rgba(132,63,255,.20)');
+          ctx.strokeStyle=g; ctx.lineWidth=i%9===0?1.8:.85;
+          ctx.beginPath();
+          for(let j=0;j<=105;j++){
+            const u=j/105, x=w*(.19+.86*u);
+            const d=Math.exp(-((u-(px-.19)/.86)**2*13+(v-py)**2*4));
+            const fold=Math.sin(u*7.4+v*4.1+t)*(.12+.19*u)+Math.sin(u*13-v*4.6-t*.8)*.07;
+            const y=h*(v*1.30-.15+fold+d*((py-.5)*.58+.12*Math.sin(v*10+t)));
+            if(j===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+          }
+          ctx.stroke();
+        }
+        if(!reduce.matches && !document.hidden && surface.getBoundingClientRect().bottom>0) frame=requestAnimationFrame(paint);
+      }
+      function wake(){if(!frame)frame=requestAnimationFrame(paint);}
+      function resize(){const r=surface.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);const d=Math.min(devicePixelRatio||1,1.5);canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);ctx.setTransform(d,0,0,d,0,0);wake();}
+      new ResizeObserver(resize).observe(surface);
+      new IntersectionObserver(([e])=>{if(e.isIntersecting)wake();}).observe(surface);
+      document.addEventListener('visibilitychange',wake);
+      reduce.addEventListener('change',wake);
+      surface.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||reduce.matches)return;const r=surface.getBoundingClientRect();tx=(e.clientX-r.left)/w;ty=(e.clientY-r.top)/h;wake();},{passive:true});
+      surface.addEventListener('pointerleave',()=>{tx=.72;ty=.42;wake();});
+      resize();
+    }
+  }
+
   const E = window.SF;
   const P = window.PROGRAMS;
   let demoLists = false;
