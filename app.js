@@ -85,6 +85,36 @@
     if(button){button.classList.add("sf-nav-standalone");button.innerHTML=navArrow(dir);}
   }
 
+  const actionIcon = (kind) => {
+    const shapes = {
+      bell:'<g class="sf-moving"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></g><path class="sf-extra" d="M3 5 1 8m20-3 2 3"/>',
+      star:'<path class="sf-moving" d="m10 3 2.6 5.2 5.8.8-4.2 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L1.6 9l5.8-.8Z"/><path class="sf-extra" d="M20 14v7m-3.5-3.5h7"/>',
+      cal:'<path d="M7 2v4m10-4v4M3 9h18M3 5h18v16H3z"/><path class="sf-moving" d="M15.5 13a3.6 3.6 0 0 0-6.4 1M9 12v2h2m-2.5 3a3.6 3.6 0 0 0 6.4-1m.1 2v-2h-2"/>',
+      link:'<path class="sf-moving" d="M6 18 18 6M8 6h10v10"/>'
+    };
+    return `<svg class="sf-action-icon sf-icon-${kind}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${shapes[kind]}</svg>`;
+  };
+  const actionIconStyle=document.createElement('style');
+  actionIconStyle.textContent=`
+    .sf-icon-action.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px}
+    .sf-action-icon{width:16px;height:16px;flex:none;overflow:visible;color:var(--primary,#1559d6)}
+    .sf-action-icon :is(.sf-moving,.sf-extra){transform-box:fill-box;transform-origin:center}
+    .sf-icon-bell .sf-moving{transform-origin:center top}
+    @media(prefers-reduced-motion:no-preference){
+      .sf-icon-action:is(:hover,:focus-visible) .sf-icon-bell .sf-moving{animation:sf-bell .72s ease-in-out}
+      .sf-icon-action:is(:hover,:focus-visible) .sf-icon-bell .sf-extra{animation:sf-signal .72s ease-in-out}
+      .sf-icon-action:is(:hover,:focus-visible) .sf-icon-star .sf-moving{animation:sf-star .72s ease-in-out}
+      .sf-icon-action:is(:hover,:focus-visible) .sf-icon-star .sf-extra{animation:sf-signal .72s ease-in-out}
+      .sf-icon-action:is(:hover,:focus-visible) .sf-icon-cal .sf-moving{animation:sf-sync .72s ease-in-out}
+      .sf-icon-action:is(:hover,:focus-visible) .sf-icon-link .sf-moving{animation:sf-link .56s ease-in-out}
+      @keyframes sf-bell{20%,60%{transform:rotate(-16deg)}40%,78%{transform:rotate(15deg)}}
+      @keyframes sf-signal{0%,30%{opacity:.2;transform:scale(.65)}65%{opacity:1;transform:scale(1.22)}}
+      @keyframes sf-star{35%{transform:rotate(-24deg) scale(.88)}70%{transform:rotate(12deg) scale(1.12)}}
+      @keyframes sf-sync{to{transform:rotate(360deg)}}
+      @keyframes sf-link{45%{transform:translate(3px,-3px)}}
+    }`;
+  document.head.append(actionIconStyle);
+
   const E = window.SF;
   const P = window.PROGRAMS;
   let demoLists = false;
@@ -432,10 +462,10 @@
           </div>
         </details>
         <div class="card-foot">
-          <button type="button" class="btn small ${isFav ? "on" : ""}" data-fav="${esc(p.id)}">${isFav ? "★ 저장됨" : "☆ 즐겨찾기"}</button>
-          ${canAlert ? `<button type="button" class="btn small ${isAlert ? "on" : ""}" data-alert="${esc(p.id)}">${isAlert ? "🔔 알림 끄기" : "🔔 마감 알림"}</button>` : ""}
-          ${p.applyEnd ? `<button type="button" class="btn small" data-ics="${esc(p.id)}">📅 캘린더</button>` : ""}
-          ${p.url ? `<a class="btn small" href="${esc(p.url)}" target="_blank" rel="noopener">공식 페이지 ↗</a>` : ""}
+          <button type="button" class="btn small sf-icon-action ${isFav ? "on" : ""}" data-fav="${esc(p.id)}">${actionIcon("star")}${isFav ? "저장됨" : "즐겨찾기"}</button>
+          ${canAlert ? `<button type="button" class="btn small sf-icon-action ${isAlert ? "on" : ""}" data-alert="${esc(p.id)}">${actionIcon("bell")}${isAlert ? "알림 끄기" : "마감 알림"}</button>` : ""}
+          ${p.applyEnd ? `<button type="button" class="btn small sf-icon-action" data-ics="${esc(p.id)}">${actionIcon("cal")}캘린더</button>` : ""}
+          ${p.url ? `<a class="btn small sf-icon-action" href="${esc(p.url)}" target="_blank" rel="noopener">공식 페이지${actionIcon("link")}</a>` : ""}
         </div>
       </article>`;
   }
