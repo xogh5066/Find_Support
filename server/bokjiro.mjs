@@ -70,7 +70,7 @@ function mapRegions(ctpvNm = '', sggNm = '', orgName = '') {
   for (const [kw, shortName] of regionMap) {
     if (combined.includes(kw)) found.add(shortName);
   }
-  return found.size > 0 ? [...found] : null;
+  return found.size > 0 ? [...found] : ['전국'];
 }
 
 function mapStatuses(lifeArray = '', targetText = '', name = '') {
@@ -145,12 +145,9 @@ function normalizeBokjiroItem(itemXml, detailXml = '', scope = 'national', today
     provider: isLocal ? '지자체' : '중앙정부',
     org: orgName,
     amount: benefitText.slice(0, 65) || '상세 기준 확인',
+    regionInput: {'지원대상':extractTag(detailXml,'tgtrDtlCn'),'선정기준':criteriaText},
     statuses: mapStatuses(lifeArray, targetText, rawName),
-    regions: null,
-    needsReview: true,
-    locations: isLocal ? mapRegions(ctpvNm, sggNm, orgName) : ['전국'],
-    locationLabel: [ctpvNm, sggNm].filter(Boolean).join(" "),
-    districtSource: sggNm,
+    regions: isLocal ? mapRegions(ctpvNm, sggNm, orgName) : ['전국'],
     grades: null,
     minAge: ageMatch ? Number(ageMatch[1]) : null,
     maxAge: ageMatch ? Number(ageMatch[2]) : null,
