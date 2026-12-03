@@ -116,16 +116,25 @@ http.createServer(async (req, res) => {
         if (n > 12000) return json(res, 413, { error: 'input' });
         chunks.push(b);
       }
-      let input;
+      let input, dataMode;
       try {
-        input = sanitize(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+        const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        if (body.dataMode !== undefined && !['live', 'demo'].includes(body.dataMode)) return json(res, 400, { error: 'input' });
+        dataMode = body.dataMode ?? 'live';
+        input = sanitize(body);
       } catch {
         return json(res, 400, { error: 'input' });
       }
       if (!input.memos && !input.profile.need) return json(res, 400, { error: 'input' });
 
       const data = await getAllPrograms();
-      return json(res, 200, await advise(input, primary, verifier, undefined, data.programs));
+      const programs = data.programs.filter(p => {
+        const demo = p.dataKind === 'demo' || (p.dataKind == null && /^\[샘플\]/.test(p.name || ''));
+        return demo === (dataMode === 'demo');
+      });
+      if (!programs.length) return json(res, 200, { dataMode, noPrograms: true });
+      const result = await advise(input, primary, verifier, undefined, programs);
+      return json(res, 200, { ...result, dataMode });
     } catch {
       console.warn('[advisor] advice_failed');
       return json(res, 502, { error: 'model_error' });
