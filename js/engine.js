@@ -204,10 +204,17 @@
       return { text: "먼저 '맞춤 진단'을 완료하면 맞춤 순서를 알려드릴게요.", steps: [] };
     }
     const items = programs
-      .filter((p) => pr.cats.includes(p.category))
+      .filter((p) => pr.cats.includes(p.category) && matchesDiscoveryLocation(p, pr))
+      .filter((p) => !p.id.startsWith('lh-') || !/용지|임대상가|어린이집|^토지/.test(p.amount || '') && !/용지|임대상가|어린이집/.test(p.name))
+      .filter((p) => {
+        if (!pr.region || !/^(lh|bokjiro|gov24)-/.test(p.id)) return true;
+        if (!p.locations?.length) return false;
+        const ds = discoveryDistricts(p)[pr.region] || [];
+        return !pr.district || !ds.length || ds.includes(pr.district);
+      })
       .map((p) => ({ p, r: evaluate(p, pr, today) }))
       .filter((x) => x.r.phase !== "closed" && x.r.verdict !== "mismatch");
-    const best = rank(items)[0];
+    const best = rank(items, pr)[0];
     if (!best) {
       return { text: "지금 조건에 맞는 제도가 없어요. 관심 분야나 지역 조건을 넓혀 보세요.", steps: [] };
     }
