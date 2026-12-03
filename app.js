@@ -22,7 +22,6 @@
     fav: "sf2_fav",
     check: "sf2_check",
     alerts: "sf2_alerts",
-    survey: "sf2_survey",
     notified: "sf2_notified",
     memos: "sf2_memos"
   };
@@ -51,12 +50,6 @@
   ];
   const VERDICT_CLASS = { match: "ok", check: "warn", mismatch: "bad" };
   const CARD_CLASS = { match: "match", check: "check", mismatch: "mismatch" };
-  const SURVEY_LABEL = {
-    unaware: "처음 알았다",
-    gave_up: "알았지만 포기",
-    skipped: "알았지만 안 함",
-    applied: "신청했다"
-  };
 
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -744,11 +737,6 @@
   }
 
   /* ---------- 설문 ---------- */
-  function renderSurvey() {
-    const counts = load(K.survey, {});
-    $("#survey-counts").innerHTML = Object.keys(SURVEY_LABEL)
-      .map((k) => `<li>${SURVEY_LABEL[k]} <strong>${counts[k] || 0}</strong></li>`).join("");
-  }
 
   /* ---------- AI 맞춤 상담 ---------- */
   const AI = { memos: [], busy: false, mode: "live" };
@@ -1122,14 +1110,6 @@
     }));
 
     // 설문
-    $$("[data-survey]").forEach((b) => b.addEventListener("click", () => {
-      const counts = load(K.survey, {});
-      const k = b.dataset.survey;
-      counts[k] = (counts[k] || 0) + 1;
-      store(K.survey, counts);
-      renderSurvey();
-      toast("응답해 주셔서 감사합니다");
-    }));
 
     // 공통 클릭 위임
     document.addEventListener("click", (e) => {
@@ -1192,7 +1172,7 @@
       if (t.matches("[data-cmp]")) return toggleCompare(t.dataset.cmp, t.checked);
     });
 
-    renderSurvey();
+    document.querySelector("#survey-counts")?.closest("section.survey")?.remove();
     renderAll();
     initAi();
   }
