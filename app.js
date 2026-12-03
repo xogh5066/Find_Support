@@ -849,17 +849,7 @@
     const tips = new Map((a.tips || []).map(x => [x.programId, x.text]));
     const nameOf = id => byId.get(id)?.name || findProgram(id)?.name || "지원 공고";
     const notes = (title, values) => values?.length ? `<h4>${title}</h4><ul>${values.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
-    const list = `<p><strong>${aiModeLabel()}</strong> · ${esc(data.model || "AI 상담")}</p>
-      ${AI.mode === "demo" ? '<p>실제로 신청할 수 없는 가상 공고입니다.</p>' : ''}
-      <p>${esc(a.summary)}</p>
-      ${a.priority.length ? `<h3>먼저 확인할 공고</h3><ol class="sf-ai-cards">${a.priority.map((x, i) => `
-        <li><strong>${i + 1}. ${esc(nameOf(x.programId))}</strong>
-          <p>${esc(x.status || x.reason || "")}</p>
-          <button type="button" class="btn small" data-ai-detail="${esc(x.programId)}">자세히 보기 <span aria-hidden="true">›</span></button></li>`).join("")}</ol>` : ''}
-      ${notes("마감 임박", a.urgentDeadlines?.map(x => `${nameOf(x.programId)} — ${x.message}`))}
-      ${notes("더 알려주면 좋은 정보", a.missingInfo)}${notes("주의", a.cautions)}
-      <p class="muted">${esc(data.disclaimer || "")}</p>`;
-    showAiResult(a.priority.length ? `먼저 확인할 공고 ${a.priority.length}건을 정리했어요.` : "상담 결과를 확인해 주세요.", list, id => {
+    const detailFor = id => {
       const x = a.priority.find(item => item.programId === id);
       if (!x) return null;
       const rawUrl = byId.get(id)?.url || findProgram(id)?.url;
@@ -871,8 +861,17 @@
         ${notes("확인할 조건", x.pending)}
         ${tips.has(id) ? `<h4>AI 조언</h4><p>${esc(tips.get(id))}</p><p class="muted">AI 조언은 참고용이며 별도로 교차 검증한 문장이 아닙니다.</p>` : ''}
         ${AI.mode === "demo" ? '<p>시연용 공고는 실제로 신청할 수 없어요.</p>' : url ? `<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener noreferrer">공고 원문 보기 ↗</a>` : '<p class="muted">연결할 공식 원문 링크가 제공되지 않았어요.</p>'}
-        <p class="muted">${esc(data.disclaimer || "")}</p>`};
-    });
+        `};
+    };
+    const list = `<p><strong>${aiModeLabel()}</strong> · ${esc(data.model || "AI 상담")}</p>
+      ${AI.mode === "demo" ? '<p>실제로 신청할 수 없는 가상 공고입니다.</p>' : ''}
+      <p>${esc(a.summary)}</p>
+      ${a.priority.length ? `<h3>먼저 확인할 공고</h3><ol class="sf-ai-cards">${a.priority.map((x, i) => `
+        <li><h4>${i + 1}. ${esc(nameOf(x.programId))}</h4>${detailFor(x.programId)?.html || ""}</li>`).join("")}</ol>` : ''}
+      ${notes("마감 임박", a.urgentDeadlines?.map(x => `${nameOf(x.programId)} — ${x.message}`))}
+      ${notes("더 알려주면 좋은 정보", a.missingInfo)}${notes("주의", a.cautions)}
+      <p class="muted">${esc(data.disclaimer || "")}</p>`;
+    showAiResult(a.priority.length ? `먼저 확인할 공고 ${a.priority.length}건을 정리했어요.` : "상담 결과를 확인해 주세요.", list);
   }
 
   $("#ai-example").addEventListener("click", () => {
@@ -954,7 +953,7 @@
     </dialog>`);
     $("#sf-ai-loading").addEventListener("cancel", e => e.preventDefault());
     const style = document.createElement("style");
-    style.textContent = `#sf-ai-dialog{width:min(560px,calc(100vw - 24px));max-height:85vh;max-height:85dvh;box-sizing:border-box;padding:18px;border:1px solid #dce5f2;border-radius:20px;color:#17263b;background:#fff;overflow:hidden} #sf-ai-dialog[open]{display:flex;flex-direction:column} #sf-ai-dialog::backdrop{background:#10244388} #sf-ai-dialog header{display:flex;align-items:center;justify-content:space-between;gap:8px} #sf-ai-dialog form{margin:0 0 0 auto} #sf-ai-title{margin:10px 0 8px;font-size:1.3rem;overflow-wrap:anywhere} #sf-ai-body{overflow:auto;min-height:0;overflow-wrap:anywhere} #sf-ai-body p{margin:6px 0 10px} .sf-ai-cards{padding:0;list-style:none;display:grid;gap:8px} .sf-ai-cards li{padding:12px;border:1px solid #dce5f2;border-radius:12px;background:#f6f9fd} .sf-ai-facts{display:grid;gap:8px;margin:12px 0} .sf-ai-facts div{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:8px} .sf-ai-facts dt{font-weight:700} .sf-ai-facts dd{margin:0} #sf-ai-back[hidden]{display:none}`;
+    style.textContent = `#sf-ai-dialog{width:min(1120px,calc(100vw - 32px));max-height:90vh;max-height:90dvh;box-sizing:border-box;padding:18px;border:1px solid #dce5f2;border-radius:20px;color:#17263b;background:#fff;overflow:hidden} #sf-ai-dialog[open]{display:flex;flex-direction:column} #sf-ai-dialog::backdrop{background:#10244388} #sf-ai-dialog header{display:flex;align-items:center;justify-content:space-between;gap:8px} #sf-ai-dialog form{margin:0 0 0 auto} #sf-ai-title{margin:10px 0 8px;font-size:1.3rem;overflow-wrap:anywhere} #sf-ai-body{overflow:auto;min-height:0;overflow-wrap:anywhere} #sf-ai-body p{margin:6px 0 10px} .sf-ai-cards{padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px} .sf-ai-cards > li{min-width:0;padding:14px;border:1px solid #dce5f2;border-radius:12px;background:#f6f9fd} .sf-ai-facts{display:grid;gap:8px;margin:12px 0} .sf-ai-facts div{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:8px} .sf-ai-facts dt{font-weight:700} .sf-ai-facts dd{margin:0} #sf-ai-back[hidden]{display:none}`;
     style.textContent += `#sf-ai-loading{width:min(340px,calc(100vw - 32px));box-sizing:border-box;padding:24px 18px;text-align:center;border:1px solid #dce5f2;border-radius:20px;background:#fff;color:#17263b} #sf-ai-loading::backdrop{background:#10244388} #sf-ai-loading h2{font-size:1.25rem;margin:0 0 6px} #sf-ai-loading p{margin:0;color:#465a72;font-size:.9rem} .sf-ai-spinner{width:76px;height:76px;position:relative;margin:0 auto 14px} .sf-ai-spinner i{position:absolute;top:32px;left:32px;width:12px;height:12px;border-radius:50%;background:#1767ad;transform:rotate(calc(var(--step)*45deg)) translateY(-27px);animation:sf-ai-dot 1s linear infinite;animation-delay:calc(var(--step)*-125ms)} @keyframes sf-ai-dot{0%{opacity:1}100%{opacity:.18}} @media(prefers-reduced-motion:reduce){.sf-ai-spinner i{animation:none;opacity:.5}}`;
     document.head.append(style);
     $("#ai-status").insertAdjacentHTML("afterend", `<div role="group" aria-label="AI 상담 공고 종류">
