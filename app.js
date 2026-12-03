@@ -877,6 +877,7 @@
       try { const u = new URL(rawUrl); if (["https:", "http:"].includes(u.protocol)) url = u.href; } catch {}
       const pairs = [["먼저 할 일", x.firstAction || x.nextAction], ["마감일", x.deadline], ["준비 서류", x.documents]];
       return {title: nameOf(id), html: `<p><strong>${aiModeLabel()}</strong> · ${esc(x.status || x.reason || "")}</p>
+        ${x.reviewStatus ? `<p><strong>교차 검토:</strong> ${esc(x.reviewStatus)}</p>` : ""}
         <dl class="sf-ai-facts">${pairs.map(([label, value]) => `<div><dt>${label}</dt><dd>${esc(value || "미확인")}</dd></div>`).join("")}</dl>
         ${notes("확인할 조건", x.pending)}
         ${tips.has(id) ? `<h4>AI 조언</h4><p>${esc(tips.get(id))}</p><p class="muted">AI 조언은 참고용이며 별도로 교차 검증한 문장이 아닙니다.</p>` : ''}
@@ -886,7 +887,7 @@
     const list = `<p><strong>${aiModeLabel()}</strong> · ${esc(data.model || "AI 상담")}</p>
       ${AI.mode === "demo" ? '<p>실제로 신청할 수 없는 가상 공고입니다.</p>' : ''}
       <p>${esc(a.summary)}</p>
-      ${a.priority.length ? `<h3>먼저 확인할 공고</h3><ol class="sf-ai-cards">${a.priority.map((x, i) => `
+      ${a.priority.length ? `<h3>추천 후보 및 검토 결과</h3><ol class="sf-ai-cards">${a.priority.map((x, i) => `
         <li><h4>${i + 1}. ${esc(nameOf(x.programId))}</h4>${detailFor(x.programId)?.html || ""}</li>`).join("")}</ol>` : ''}
       ${notes("마감 임박", a.urgentDeadlines?.map(x => `${nameOf(x.programId)} — ${x.message}`))}
       ${notes("더 알려주면 좋은 정보", a.missingInfo)}${notes("주의", a.cautions)}
