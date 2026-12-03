@@ -21,7 +21,7 @@ export async function advise(input, callPrimary, callVerifier,
   const ranked=E.rank(programList.map(p=>({p,r:E.evaluate(p,profile,today)})),profile);
   const pool=ranked.filter(({p,r})=>r.phase!=='closed' && r.verdict!=='mismatch' && E.matchesDiscoveryLocation(p,profile));
   const offered=[...pool.filter(({p})=>cats.includes(p.category)),...pool.filter(({p})=>!cats.includes(p.category))].slice(0,40);
-  const notices=offered.map(({p,r})=>({id:p.id,name:p.name,category:p.category,provider:p.provider,regions:p.regions,locations:p.locations,locationLabel:p.locationLabel,statuses:p.statuses,phase:r.phase,applyStart:p.applyStart,applyEnd:p.applyEnd,eligibilityText:clean(p.eligibilityText,600),checks:r.checks}));
+  const notices=offered.map(({p,r})=>({id:p.id,name:p.name,category:p.category,provider:p.provider,regions:p.regions,locations:p.locations,locationLabel:p.locationLabel,regionReview:p.regionReview,statuses:p.statuses,phase:r.phase,applyStart:p.applyStart,applyEnd:p.applyEnd,eligibilityText:clean(p.eligibilityText,600),checks:r.checks}));
   const shared={today,profile,memos,decisionPolicy:policy};
   const a=await callPrimary({...shared,availablePrograms:notices,response:{state:'ok|question|not_found',programIds:['ID'],question:'확인 질문 하나 또는 빈 문자열',tips:[{programId:'ID',text:'다음 행동'}]}});
   if(!['ok','question','not_found'].includes(a?.state) || (a.state==='question'&&!clean(a.question)) || (a.state==='ok'&&!Array.isArray(a.programIds))) throw Error('primary_format');
