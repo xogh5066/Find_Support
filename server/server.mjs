@@ -1,3 +1,4 @@
+import { enrichRegion } from './region-review.mjs';
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { advise, sanitize, studioCall } from './advisor.mjs';
@@ -30,6 +31,14 @@ try {
   }
 } catch {}
 
+let regionCall;
+try {
+  const id=env.FACTCHAT_REGION_ID;
+  const key=env.FACTCHAT_REGION_KEY || env.FACTCHAT_PRIMARY_KEY;
+  if (id && key && env.FACTCHAT_BASE_URL && ![env.FACTCHAT_PRIMARY_ID,env.FACTCHAT_VERIFIER_ID].includes(id))
+    regionCall=studioCall(env.FACTCHAT_BASE_URL,id,key,'region');
+} catch {}
+
 // LH + 보조금24 + 복지로(중앙부처·지자체) + 기본 샘플 데이터를 중복 없이 병합
 async function getAllPrograms(forceRefresh = false) {
   // [2-1. 수정] Promise.all 배열에 getLhPrograms(forceRefresh) 추가
@@ -47,7 +56,7 @@ async function getAllPrograms(forceRefresh = false) {
     const cleanTitle = item.name.replace(/^\[(실시간|복지로|LH주거|샘플)\]\s*/, '').replace(/\s+/g, '');
     if (seenTitles.has(cleanTitle)) continue;
     seenTitles.add(cleanTitle);
-    merged.push(item);
+    merged.push(enrichRegion(item,regionCall));
   }
 
   // [2-3. 수정] 반환값에 lhCount 및 전체 liveCount 합산 반영
