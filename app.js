@@ -1028,6 +1028,7 @@
     renderExplore();
     renderMine();
     renderCalendar();
+    renderHelpSide();
   }
 
   function toggleFav(id) {
@@ -1180,9 +1181,101 @@
       out.innerHTML = `<p>${esc(r.text)}</p>
         <details><summary>휴학생도 가능한 제도 보기</summary><ul>${r.withLeave.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></details>
         <details><summary>재학생만 가능한 제도 보기</summary><ul>${r.studentOnly.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></details>`;
+    } else if (kind === "deadline") {
+      const pool = P.map((p) => ({ p, l: E.deadlineLeft(p, t), r: pr ? E.evaluate(p, pr, t) : null }))
+        .filter((x) => x.l != null && x.l >= 0 && (!pr || (pr.cats.includes(x.p.category) && x.r.verdict !== "mismatch")))
+        .sort((a, b) => a.l - b.l).slice(0, 5);
+      const f = favs();
+      out.innerHTML = `<p>${pr ? "진단 조건에 맞는 공고 중 마감이 가까운 순서예요." : "아직 진단 전이라 전체 공고 기준으로 보여드려요. 진단을 마치면 내 조건에 맞춰 골라 드려요."}</p>${pool.length
+        ? `<ul class="help-deadlines">${pool.map(({ p, l }) => `<li><span class="help-dday ${l <= 3 ? "is-soon" : ""}">${dl(l)}</span><span class="help-dname">${esc(p.name)}<small>마감일 ${esc(p.applyEnd)}</small></span><button type="button" class="btn small ${f[p.id] ? "on" : ""}" data-fav="${esc(p.id)}" aria-pressed="${f[p.id] ? "true" : "false"}">${f[p.id] ? "저장됨" : "저장"}</button></li>`).join("")}</ul>`
+        : "<p>지금 마감일이 정해진 공고가 없어요.</p>"}`;
+    } else if (kind === "check") {
+      if (!pr) {
+        out.innerHTML = `<p>먼저 '맞춤 진단'을 완료하면 어떤 조건을 확인해야 하는지 공고별로 알려드릴게요.</p>`;
+      } else {
+        const items = P.filter((p) => pr.cats.includes(p.category))
+          .map((p) => ({ p, r: E.evaluate(p, pr, t) }))
+          .filter((x) => x.r.verdict === "check" && x.r.phase !== "closed").slice(0, 3);
+        out.innerHTML = `<p>‘확인 필요’는 떨어졌다는 뜻이 아니라, 아직 판단할 정보가 부족하다는 뜻이에요.</p>
+          <ol class="steps"><li>진단에서 비워 둔 항목(나이, 소득, 가구원 수 등)을 채우면 결과가 바뀔 수 있어요.</li><li>공고 원문의 ‘지원 대상’과 ‘제출 서류’를 읽고 본인 상황과 비교하세요.</li><li>그래도 애매하면 운영기관에 전화로 물어보세요. ‘기관 문의처’ 칸에 연락처가 있어요.</li></ol>
+          ${items.length ? `<p><b>지금 확인이 필요한 공고</b></p><ul class="help-checklist">${items.map(({ p, r }) => {
+            const unknown = r.checks.filter((c) => c.ok === null).map((c) => c.label);
+            return `<li><b>${esc(p.name)}</b><small>${unknown.length ? `확인할 항목: ${esc(unknown.join(", "))}` : "공고 원문의 서류·대상 조건 확인"}</small></li>`;
+          }).join("")}</ul>` : ""}`;
+      }
+    } else if (kind === "after") {
+      const f = favs();
+      const sent = Object.keys(f).filter((id) => findProgram(id) && ["신청완료", "신청 완료", "결과대기"].includes(f[id].stage)).length;
+      out.innerHTML = `<p>${sent ? `신청했거나 결과를 기다리는 공고가 ${sent}건 있어요.` : "신청을 마쳤다면 아래 순서로 정리해 두세요."}</p>
+        <ol class="steps"><li>내 지원에서 해당 공고의 진행 단계를 ‘신청완료’로 바꿔요.</li><li>접수증이나 신청 번호를 캡처해 보관해요.</li><li>공고의 결과 발표일을 확인하고 단계를 ‘결과대기’로 바꿔요.</li><li>추가 서류 요청 문자나 메일을 놓치지 않도록 확인해요.</li><li>결과가 나오면 ‘선정’ 또는 ‘탈락’으로 기록해요. 탈락했다면 비교표의 ‘자주 탈락하는 이유’를 참고해 다음 공고를 준비해요.</li></ol>
+        <p><a class="btn small" href="#view-mine">내 지원으로 이동 →</a></p>`;
     }
     // 탐색 카드의 자세히 보기와 같은 .detail 블록 규칙을 쓰도록 한 번 감쌈
     out.innerHTML = `<div class="detail">${out.innerHTML}</div>`;
+  }
+
+  /* ---------- 도움말: 내 진단 상태 · 검색 · 용어 · 데이터 지우기 ---------- */
+  function renderHelpSide() {
+    const box = $("#help-status");
+    if (!box) return;
+    const raw = load(K.profile, null);
+    const done = !!raw?.saved;
+    const f = favs();
+    const c = checksStore();
+    const t = today();
+    const saved = Object.keys(f).map(findProgram).filter(Boolean);
+    const left = saved.reduce((n, p) => n + p.docs.filter((_, i) => !c[p.id]?.[i]).length, 0);
+    const near = saved.map((p) => E.deadlineLeft(p, t)).filter((l) => l != null && l >= 0).sort((a, b) => a - b)[0];
+    box.innerHTML = `<p class="help-status-line ${done ? "is-done" : ""}">${done ? "맞춤 진단 완료" : "아직 맞춤 진단을 하지 않았어요"}</p>
+      <ul class="help-stats"><li><b>${saved.length}</b>저장 공고</li><li><b>${left}</b>남은 서류</li><li><b>${near == null ? "-" : dl(near)}</b>다음 마감</li></ul>
+      <a class="btn small primary" href="#diagnose">${done ? "진단 다시 보기" : "진단 시작하기"}</a>`;
+    $$("#help .help-trigger[aria-expanded='true']").forEach((trigger) => {
+      const panel = document.getElementById(trigger.getAttribute("aria-controls"));
+      if (["deadline", "after"].includes(trigger.dataset.help)) answerHelp(trigger.dataset.help, panel.querySelector(".help-answer"));
+    });
+  }
+
+  function initHelpTools() {
+    const search = $("#help-search");
+    if (!search) return;
+    let cat = "all";
+    const filter = () => {
+      const q = search.value.trim().toLowerCase();
+      let any = false;
+      $$("#help .help-group").forEach((group) => {
+        const catOk = cat === "all" || group.dataset.helpCat === cat || (cat === "me" && group.dataset.helpCat === "guide");
+        let visible = 0;
+        group.querySelectorAll(".help-find").forEach((item) => {
+          const text = (item.textContent + " " + (item.dataset.def || "")).toLowerCase();
+          const show = catOk && (!q || text.includes(q));
+          item.hidden = !show;
+          if (show) visible++;
+        });
+        group.hidden = !visible;
+        if (visible) any = true;
+      });
+      $("#help-empty").hidden = any;
+    };
+    search.addEventListener("input", filter);
+    $$("[data-help-filter]").forEach((chip) => chip.addEventListener("click", () => {
+      cat = chip.dataset.helpFilter;
+      $$("[data-help-filter]").forEach((b) => { const on = b === chip; b.classList.toggle("is-on", on); b.setAttribute("aria-pressed", String(on)); });
+      filter();
+    }));
+    const def = $("#help-term-def");
+    $$("#help [data-term]").forEach((term) => term.addEventListener("click", () => {
+      const opening = term.getAttribute("aria-expanded") !== "true";
+      $$("#help [data-term]").forEach((b) => b.setAttribute("aria-expanded", String(b === term && opening)));
+      def.hidden = !opening;
+      def.innerHTML = opening ? `<strong>${esc(term.dataset.term)}</strong><p>${esc(term.dataset.def)}</p>` : "";
+    }));
+    $("#help-clear")?.addEventListener("click", () => {
+      if (!confirm("진단 답변, 저장한 공고, 서류 체크, 상담 메모를 이 브라우저에서 모두 지울까요? 되돌릴 수 없어요.")) return;
+      Object.values(K).forEach((key) => { try { localStorage.removeItem(key); } catch {} });
+      location.hash = "#home";
+      location.reload();
+    });
+    renderHelpSide();
   }
 
   /* ---------- 설문 ---------- */
@@ -1701,6 +1794,8 @@
 
     document.querySelector("#survey-counts")?.closest("section.survey")?.remove();
     renderAll();
+    initHelpTools();
+    window.addEventListener("hashchange", renderHelpSide);
     initAi();
   }
 
