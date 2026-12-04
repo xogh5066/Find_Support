@@ -269,13 +269,55 @@
   }
 
   /* ---------- 공통 UI ---------- */
-  let toastTimer = null;
-  function toast(msg) {
+  let toastTimer;
+  function toast(title, description = "", undo) {
     const el = $("#toast");
-    el.textContent = msg;
-    el.classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+    const copy = document.createElement("div");
+    copy.setAttribute("role", "status");
+    copy.setAttribute("aria-atomic", "true");
+    const heading = document.createElement("strong");
+    const detail = document.createElement("small");
+    const close = document.createElement("button");
+    close.type = "button";
+    close.textContent = "×";
+    close.setAttribute("aria-label", "알림 닫기");
+    function hide() { clearTimeout(toastTimer); el.hidden = true; el.replaceChildren(); }
+    close.onclick = hide;
+    copy.append(heading, detail);
+    el.replaceChildren(copy, close);
+    if (undo) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "실행 취소";
+      button.onclick = () => { hide(); undo(); };
+      el.insertBefore(button, close);
+    }
+    const bar = document.createElement("span");
+    bar.className = "toast-progress";
+    bar.setAttribute("aria-hidden", "true");
+    el.append(bar);
+    el.hidden = false;
+    heading.textContent = title;
+    detail.textContent = description;
+    detail.hidden = !description;
+    bar.onanimationend = () => {
+      if (el.contains(document.activeElement) || el.matches(":hover")) return;
+      hide();
+    };
+    const resume = () => {
+      if (!el.contains(document.activeElement) && !el.matches(":hover") && !el.hidden) {
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(hide, 6000);
+        bar.style.animationName = "none";
+        void bar.offsetWidth;
+        bar.style.animationName = "";
+      }
+    };
+    el.onmouseenter = el.onfocusin = () => clearTimeout(toastTimer);
+    el.onmouseleave = resume;
+    el.onfocusout = () => queueMicrotask(resume);
+    toastTimer = setTimeout(hide, 6000);
   }
 
   function emptyHTML(title, desc, action) {
@@ -451,9 +493,10 @@
   }
 
   const pages = { reco: 1, ex: 1 };
-  const PAGE_SIZE = 9;
+  const PAGE_SIZES = { reco: 9, ex: 8 };
   function pageItems(key, items) {
-    const total = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+    const pageSize = PAGE_SIZES[key];
+    const total = Math.max(1, Math.ceil(items.length / pageSize));
     const current = pages[key] = Math.max(1, Math.min(total, pages[key]));
     const nav = $(`#${key}-pages`);
     nav.hidden = total <= 1;
@@ -461,7 +504,7 @@
       <button type="button" class="btn small sf-nav-standalone" aria-label="이전 페이지" data-page-list="${key}" data-page-delta="-1" ${current === 1 ? 'disabled' : ''}>${navArrow(-1)}</button>
       <span role="status">${current} / ${total} 페이지 · 총 ${items.length}건</span>
       <button type="button" class="btn small sf-nav-standalone" aria-label="다음 페이지" data-page-list="${key}" data-page-delta="1" ${current === total ? 'disabled' : ''}>${navArrow(1)}</button>`;
-    return items.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
+    return items.slice((current - 1) * pageSize, current * pageSize);
   }
 
   /* ---------- 맞춤 진단 포커스 스케일링 슬라이더 ---------- */
@@ -932,13 +975,23 @@
 
   function toggleFav(id) {
     const f = favs();
-    if (f[id]) {
+    const previous = f[id];
+    const name = findProgram(id)?.name;
+    const undo = () => {
+      const current = favs();
+      if (previous) current[id] = previous;
+      else delete current[id];
+      store(K.fav, current);
+      renderAll();
+      toast("즐겨찾기 변경을 취소했어요", name);
+    };
+    if (previous) {
       delete f[id];
-      toast("즐겨찾기에서 뺐어요");
+      toast("즐겨찾기에서 뺐어요", name, undo);
     } else {
       const p = findProgram(id);
       f[id] = { stage: "관심등록", addedAt: today(), seenUpdatedAt: p.updatedAt };
-      toast("★ 저장했어요. '내 지원'에서 진행 상황을 관리하세요");
+      toast("즐겨찾기에 저장했어요", name, undo);
     }
     store(K.fav, f);
     renderAll();
@@ -999,12 +1052,20 @@
   function toggleAlert(id) {
     const a = alertIds();
     const i = a.indexOf(id);
+    const name = findProgram(id)?.name;
+    const undo = () => {
+      const current = alertIds().filter(value => value !== id);
+      if (i >= 0) current.push(id);
+      store(K.alerts, current);
+      renderAll();
+      toast("마감 알림 변경을 취소했어요", name);
+    };
     if (i >= 0) {
       a.splice(i, 1);
-      toast("마감 알림을 껐어요");
+      toast("마감 알림을 껐어요", name, undo);
     } else {
       a.push(id);
-      toast("마감 7·3·1일 전과 당일에 알려드릴게요");
+      toast("마감 알림을 설정했어요", `${name || ""} · 브라우저 알림 권한이 필요해요.`, undo);
       if ("Notification" in window && Notification.permission === "default") {
         Notification.requestPermission();
       }
@@ -1040,14 +1101,13 @@
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    toast("캘린더 파일을 저장했어요");
+    toast("캘린더 파일 다운로드를 요청했어요", `${p.name} · ${p.applyEnd} 마감`);
   }
 
   /* ---------- 도움말 ---------- */
-  function answerHelp(kind) {
+  function answerHelp(kind, out) {
     const pr = getProfile();
     const t = today();
-    const out = $("#help-answer");
     if (kind === "next") {
       const r = E.answerNextSteps(pr, P, t);
       out.innerHTML = `<p>${esc(r.text)}</p>${r.steps.length
@@ -1436,10 +1496,18 @@
       cal.sel = null; renderCalendar();
     });
 
-    // 도움말 질문
-    $$("[data-help]").forEach((b) => b.addEventListener("click", () => {
-      $$("[data-help]").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); });
-      answerHelp(b.dataset.help);
+    // 도움말 아코디언: 한 번에 한 항목만 열기
+    const helpButtons = $$("[data-help]");
+    helpButtons.forEach((button) => button.addEventListener("click", () => {
+      const opening = button.getAttribute("aria-expanded") !== "true";
+      helpButtons.forEach((trigger) => {
+        const panel = document.getElementById(trigger.getAttribute("aria-controls"));
+        const open = trigger === button && opening;
+        if (open) answerHelp(trigger.dataset.help, panel.querySelector(".help-answer"));
+        trigger.setAttribute("aria-expanded", String(open));
+        panel.inert = !open;
+        panel.classList.toggle("is-open", open);
+      });
     }));
 
     // 포커스 스케일링 슬라이더 키보드·스와이프·리사이즈 제어
@@ -1538,4 +1606,56 @@
   }
 
   document.addEventListener("DOMContentLoaded", init);
+})();
+
+
+(() => {
+  const views = new Set(['explore', 'mine', 'help']);
+  const titles = {explore:'지원사업 탐색', mine:'내 지원 관리', help:'질문형 도움말'};
+  const title = document.title;
+  const positions = new Map();
+  const entry = () => history.state?.sfEntry;
+  let serial = Date.now();
+  if (entry() == null) history.replaceState({...history.state, sfEntry: ++serial}, '');
+  history.scrollRestoration = 'manual';
+  let current = entry(), previous;
+  const top = y => window.scrollTo({top:y, behavior:'instant'});
+  function route(restore = false, focus = true) {
+    const hash = location.hash.slice(1);
+    const key = hash.replace(/^view-/, '');
+    const view = views.has(key) ? key : 'home';
+    document.body.dataset.sfView = view;
+    document.title = view === 'home' ? title : `${titles[view]} | Find Support`;
+    document.querySelectorAll('[data-view-link]').forEach(link => {
+      if (link.dataset.viewLink === view) link.setAttribute('aria-current','page');
+      else link.removeAttribute('aria-current');
+    });
+    if (focus && previous !== view) {
+      const target = view === 'home' ? document.querySelector('.hero h1') : document.getElementById(view);
+      target?.setAttribute('tabindex','-1');
+      target?.focus({preventScroll:true});
+    }
+    if (restore && positions.has(entry())) top(positions.get(entry()));
+    else if (view === 'home' && (hash === 'diagnose' || hash === 'calendar')) {
+      document.getElementById(hash)?.scrollIntoView({block:'start',behavior:'instant'});
+    } else top(0);
+    previous = view;
+    current = entry();
+  }
+  document.addEventListener('click', e => {
+    const link = e.target.closest('a[href^="#"]');
+    if (!link || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (!['#home','#diagnose','#calendar','#view-explore','#view-mine','#view-help'].includes(link.hash)) return;
+    e.preventDefault();
+    positions.set(current, window.scrollY);
+    if (location.hash !== link.hash) history.pushState({sfEntry:++serial}, '', link.hash);
+    route();
+  });
+  window.addEventListener('popstate', () => {
+    if (entry() === current) return;
+    positions.set(current, window.scrollY);
+    if (entry() == null) history.replaceState({...history.state, sfEntry:++serial}, '');
+    route(true);
+  });
+  route(false, false);
 })();
