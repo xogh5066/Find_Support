@@ -153,12 +153,7 @@ section[id] { scroll-margin-top: 70px; }
 /* 모바일(720px 이하): 모든 섹션 1열 */
 .container > section { grid-column: 1 / -1; }
 
-/* 데스크톱(721px 이상): 6열 grid
-   1행 진단 | AI (각 3칸)
-   2행 추천 결과 (전체 폭)
-   3행 지원 사업 탐색 (전체 폭)
-   4행 마감 일정 | 내 지원 | 도움말 (각 2칸)
-   5행 검증 설문 (전체 폭) */
+/* 데스크톱(721px 이상): 6열 grid */
 @media (min-width: 721px) {
   .container { max-width: 1280px; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 18px 20px; padding: 0 24px 40px; }
   #alert-area,
@@ -378,8 +373,6 @@ details summary::-webkit-details-marker { display: none; }
 details summary::after { content: " ▾"; transition: transform .2s; display: inline-block; }
 details[open] summary::after { transform: rotate(180deg); }
 details[open] .detail { animation: slideDown .3s var(--ease) both; }
-/* 세부 설명 목록 공통 기준: 같은 들여쓰기(18px), 시작선 0 */
-/* 세부 본문 블록은 카드 가운데에 놓고, 텍스트는 블록 안에서 왼쪽 정렬 (탐색 카드·도움말 공통) */
 .detail { width: 100%; min-width: 0; margin-inline: 0; overflow-wrap: anywhere; }
 .detail ul, .detail ol { margin: 6px 0 0; padding-left: 18px; color: var(--muted); }
 .detail .steps li { color: var(--text); margin-bottom: 4px; }
@@ -562,7 +555,6 @@ table.compare tbody th { background: var(--surface-2); width: 130px; }
 .help-q .btn.on { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, var(--surface)); }
 .help-answer {
   margin-top: 0;
-  /* 지원사업 탐색 카드(.card)와 같은 패딩·간격 규칙 */
   padding: 20px 20px 20px 24px;
   display: flex; flex-direction: column; gap: 12px;
   min-width: 0;
@@ -749,10 +741,8 @@ table.compare tbody th { background: var(--surface-2); width: 130px; }
   .actions .btn { flex: 1; }
 }
 
-/* 키보드 탐색 표시 */
 :where(a, button, input, select, textarea, summary):focus-visible { outline: 3px solid #a78bfa; outline-offset: 3px; }
 
-/* 카드 제목과 상세 본문은 같은 안쪽 여백을 사용합니다. */
 .card details, .card details > summary, .card details > .detail {
   display: block; width: 100%; min-width: 0; margin-inline: 0;
   padding-inline: 0; text-align: left; white-space: normal; overflow-wrap: anywhere;
@@ -814,13 +804,11 @@ textarea{max-width:100%}.status-line{font-size:.86rem;border-radius:12px}.wiz-pr
 @media(prefers-reduced-motion:no-preference){.hero-console{animation:console-enter 680ms cubic-bezier(.2,.75,.25,1) both}@keyframes console-enter{from{opacity:0;transform:translateY(14px) rotate(-1deg)}to{opacity:1;transform:rotate(-3deg)}}
 @supports(animation-timeline:view()){.panel .panel-head .step{animation:section-accent linear both;animation-timeline:view();animation-range:entry 0% entry 85%}@keyframes section-accent{from{transform:translateY(4px)}to{transform:translateY(0)}}}}
 
-/* Scroll direction affects only the decorative guide. */
 @media (min-width:850px) and (prefers-reduced-motion:no-preference){
  .hero-art{opacity:1;transform:translateY(0);transition:opacity .27s ease,transform .34s cubic-bezier(.22,1,.36,1)}
  .hero-art.is-scrolled-away{opacity:0;transform:translateY(17px) scale(.98)}
 }
 
-/* Decorative scroll effects; controls always remain available. */
 .tabbar{position:sticky;top:0}.tabbar::after{content:"";position:absolute;bottom:-1px;left:0;width:100%;height:2px;background:var(--primary);transform:scaleX(var(--read,0));transform-origin:left;pointer-events:none}
 @media(prefers-reduced-motion:no-preference){
 .hero::after{display:block;z-index:-1;transform:translateY(var(--depth,0px));opacity:.28;background:none;box-shadow:none;animation:none;pointer-events:none}
@@ -829,7 +817,6 @@ textarea{max-width:100%}.status-line{font-size:.86rem;border-radius:12px}.wiz-pr
 }
 @media(prefers-reduced-motion:reduce){.tabbar::after{display:none}}
 
-/* Scannable program cards and a native modal for details. */
 :is(#reco-wrap,#explore) .cards{align-items:stretch;gap:16px}
 :is(#reco-wrap,#explore) .card{border-color:#dce4ef;padding:18px;gap:9px}
 :is(#reco-wrap,#explore) .card h3{font-size:1.12rem;line-height:1.35;color:var(--text)}
@@ -850,7 +837,6 @@ body:has(#sf-program-dialog[open]){overflow:hidden}
 #sf-compare-dialog{width:min(860px,calc(100% - 24px));max-height:calc(100dvh - 24px);padding:0;border:1px solid var(--border);border-radius:16px;background:var(--surface);color:var(--text);overflow:hidden}#sf-compare-dialog[open]{display:flex;flex-direction:column}#sf-compare-dialog::backdrop{background:#09111fa6}body:has(#sf-compare-dialog[open]){overflow:hidden}
 #sf-compare-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 clamp(14px,4vw,28px) 20px}.sf-compare-row{padding:14px 0;border-bottom:1px solid var(--border)}.sf-compare-row h3{margin:0 0 9px;font-size:1rem}.sf-compare-row dl{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:8px;margin:0}.sf-compare-row dl>div{background:var(--surface-2);padding:10px 12px;border-radius:8px;overflow-wrap:anywhere}.sf-compare-row dt{font-size:.8rem;font-weight:700;color:var(--muted)}.sf-compare-row dd{margin:5px 0 0}@media(max-width:600px){.sf-compare-row dl{grid-template-columns:1fr}}
 
-/* A sticky calendar rail: content scrolls at a different rate from the calendar. */
 .sf-calendar-rail{min-width:0;margin:0 auto 24px;padding:0 16px;max-width:1160px}
 #calendar{scroll-margin-top:76px;min-width:0}
 @media(min-width:1200px){
@@ -861,7 +847,6 @@ body:has(#sf-program-dialog[open]){overflow:hidden}
  .sf-calendar-rail #calendar{padding:16px;box-shadow:none}
 }
 
-/* Calendar uses separate tracks for date and deadline count. */
 #calendar .day{min-height:44px;aspect-ratio:auto;grid-template-rows:19px 15px;align-content:center;gap:2px;padding:3px 0;line-height:1;border-radius:8px}
 #calendar .day.blank{min-height:44px}#calendar .day:hover{transform:none}
 #calendar .day .dot{position:static;min-width:16px;height:15px;padding:0 3px;font-size:10px;animation:none}
@@ -873,7 +858,6 @@ body:has(#sf-program-dialog[open]){overflow:hidden}
 #calendar .cal-item .dd{padding:4px 8px;background:var(--surface-2);border-radius:6px}#calendar .cal-item .dd.urgent{background:var(--bad-bg);color:var(--bad)}
 .cal-amount{font-weight:650;margin:9px 0 0;line-height:1.4}.cal-item-actions{border-top:1px solid var(--border);margin-top:11px;padding-top:10px}
 
-/* Help contrast, opening alert action, and list pagination */
 .help-answer{margin-top:14px}
 .help-q .btn.on,.help-q .btn.on:hover,.help-q .btn.on:focus-visible{color:var(--text);font-weight:700}
 #alert-area .alert-copy{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -882,7 +866,6 @@ body:has(#sf-program-dialog[open]){overflow:hidden}
 .sf-pages button:disabled{opacity:.5;cursor:default}
 #reco-list,#ex-list{scroll-margin-top:72px}
 
-/* Align card actions while leaving the full title and description visible. */
 :is(#reco-wrap,#explore) .card > details {margin-block-start:auto;}
 :is(#reco-wrap,#explore) .card > details > summary {display:inline-flex;align-items:center;gap:6px;min-height:38px;}
 :is(#reco-wrap,#explore) .card > details > summary::after {content:"▾";line-height:1;}
@@ -894,7 +877,6 @@ body:has(#sf-program-dialog[open]){overflow:hidden}
 :is(#reco-wrap,#explore) .card-foot > a {grid-area:2/2;}
 :is(#reco-wrap,#explore) .card-foot {grid-auto-rows:minmax(36px,auto);grid-template-rows:repeat(2,minmax(36px,auto));}
 
-/* Apply the selected result tint to the saved program card, not the progress bar. */
 #mine .track[data-result-stage="결과대기"] { background-color: #fff8dd; }
 #mine .track[data-result-stage="선정"] { background-color: #eaf8ee; }
 #mine .track[data-result-stage="탈락"] { background-color: #fff0f0; }
@@ -902,7 +884,6 @@ body:has(#sf-program-dialog[open]){overflow:hidden}
 #calendar .cal-item-actions {display:flex;flex-wrap:nowrap;align-items:stretch;gap:4px;}
 #calendar .cal-item-actions > .btn {flex:1 1 0;min-width:0;min-height:36px;padding:5px 2px;font-size:clamp(10px,3vw,12px);line-height:1.25;white-space:nowrap;justify-content:center;text-align:center;}
 
-/* Compact action row when only favorite and official link are present. */
 :is(#reco-wrap,#explore) .card > .card-foot:has(> [data-fav] + a:last-child) {grid-template-rows:minmax(36px,auto);}
 :is(#reco-wrap,#explore) .card > .card-foot > [data-fav] + a:last-child {grid-area:1/2;}
 
@@ -911,3 +892,91 @@ body:has(#sf-program-dialog[open]){overflow:hidden}
 #ai-tips-dialog{width:min(620px,calc(100% - 28px));max-height:85dvh;padding:22px;border:1px solid var(--border);border-radius:14px;color:var(--text);background:var(--surface);overflow:auto}#ai-tips-dialog::backdrop{background:#10182866}.ai-tips-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.ai-tips-head h2,.ai-tips-head p{margin:0 0 8px}.ai-tips-list{padding-inline-start:23px}.ai-tips-list li{padding:12px 0;border-top:1px solid var(--border);overflow-wrap:anywhere}.ai-tips-list h3,.ai-tips-list p{margin:0 0 7px}#ai-tips-open{margin-block:4px 10px}
 
 .region-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.region-grid select{width:100%}.region-grid select:disabled{opacity:.7}@media(max-width:480px){.region-grid{grid-template-columns:1fr;gap:0}}
+
+/* ---------- Focus Scaling Carousel (#reco-list) ---------- */
+.sf-focus-carousel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  margin-top: 8px;
+}
+
+.sf-carousel-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+}
+
+.sf-carousel-viewport {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: 14px 0 18px;
+  mask-image: linear-gradient(90deg, transparent 0%, #000 5%, #000 95%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 5%, #000 95%, transparent 100%);
+}
+
+.sf-carousel-track {
+  display: flex;
+  align-items: stretch;
+  will-change: transform;
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sf-carousel-slide {
+  flex: 0 0 clamp(270px, 34%, 360px);
+  min-width: 0;
+  padding: 0 6px;
+  display: flex;
+  transform-origin: center center;
+  transform: scale(0.8);
+  opacity: 0.55;
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.38s ease;
+}
+
+.sf-carousel-slide.is-active {
+  transform: scale(1);
+  opacity: 1;
+  z-index: 2;
+}
+
+.sf-carousel-slide.is-adjacent {
+  transform: scale(0.82);
+  opacity: 0.72;
+  z-index: 1;
+}
+
+.sf-carousel-slide.is-far {
+  transform: scale(0.72);
+  opacity: 0.25;
+  pointer-events: none;
+}
+
+.sf-carousel-slide > .card {
+  width: 100%;
+  height: 100%;
+  animation: none;
+  border-color: #dce4ef;
+  padding: 18px;
+  gap: 9px;
+}
+
+.sf-carousel-slide.is-active > .card {
+  border-color: var(--primary, #1559d6);
+  box-shadow: 0 12px 30px rgba(21, 89, 214, 0.14);
+}
+
+.sf-carousel-btn.sf-nav-standalone.btn {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  min-width: 42px;
+  background: var(--surface, #fff) !important;
+  border: 1px solid var(--border, #dce4ef);
+  box-shadow: 0 4px 12px rgba(20, 32, 51, 0.08);
+  color: var(--text, #142033);
+  z-index: 3;
