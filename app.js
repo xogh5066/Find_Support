@@ -959,7 +959,7 @@
     });
 
     const box = $("#alert-area");
-    box.hidden = !items.length;
+
     const total = Math.max(1, Math.ceil(items.length / ALERT_PAGE_SIZE));
     alertPage = Math.max(1, Math.min(total, alertPage));
     const start = (alertPage - 1) * ALERT_PAGE_SIZE;
@@ -973,6 +973,7 @@
         <span role="status" tabindex="-1">${alertPage} / ${total} 페이지 · 총 ${items.length}건</span>
         <button type="button" class="btn small sf-nav-standalone" aria-label="다음 페이지" data-alert-page="1" ${alertPage === total ? "disabled" : ""}>${navArrow(1)}</button>
       </nav>` : "");
+    if (!items.length) box.textContent = "표시할 공고 알림이 없어요.";
     if (focusDelta) (box.querySelector(`[data-alert-page="${focusDelta}"]:not(:disabled)`) || box.querySelector('.sf-alert-pages [role="status"]'))?.focus({preventScroll:true});
   }
 
@@ -1680,4 +1681,27 @@
     route(true);
   });
   route(false, false);
+})();
+
+(() => {
+  const notice = document.querySelector('.sf-notice');
+  const trigger = notice?.querySelector('summary');
+  if (!trigger) return;
+  let hoverOpen = false;
+  notice.addEventListener('pointerenter', e => {
+    if (e.pointerType === 'mouse' && !notice.open) { notice.open = true; hoverOpen = true; }
+  });
+  notice.addEventListener('pointerleave', () => {
+    if (hoverOpen && !notice.contains(document.activeElement)) notice.open = false;
+  });
+  trigger.addEventListener('click', e => {
+    if (hoverOpen && notice.open && e.detail > 0) { e.preventDefault(); }
+    hoverOpen = false;
+  });
+  document.addEventListener('pointerdown', e => {
+    if (!notice.contains(e.target)) { notice.open = false; hoverOpen = false; }
+  });
+  notice.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && notice.open) { notice.open = false; hoverOpen = false; trigger.focus(); }
+  });
 })();
