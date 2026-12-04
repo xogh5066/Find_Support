@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>지원 제도 한눈에 찾기</title>
-  <link rel="stylesheet" href="styles.css?v=calendar-motion-3">
+  <link rel="stylesheet" href="styles.css?v=notice-all-views-2">
 </head>
 <body>
   <header class="hero">
@@ -32,7 +32,6 @@
       <a href="#home" data-view-link="home">홈</a>
       <a href="#diagnose">맞춤 진단</a>
       <a href="#view-explore" data-view-link="explore">지원사업 탐색</a>
-      <a href="#calendar">마감 일정</a>
       <a href="#view-mine" data-view-link="mine">내 지원</a>
       <a href="#view-help" data-view-link="help">도움말</a>
     </div>
@@ -40,14 +39,14 @@
 
   <main class="sf-workspace">
   <div class="container">
-    <section class="panel sf-shortcuts" data-home-section aria-labelledby="sf-shortcuts-title">
+    <section class="panel sf-shortcuts" data-home-section aria-label="바로가기">
       <div class="sf-shortcut-grid">
         <a href="#view-explore"><strong>지원사업 탐색 →</strong><span>지원 분야별로 공고 찾아보기</span></a>
         <a href="#view-mine"><strong>내 지원 →</strong><span>저장한 공고와 준비 상황 확인하기</span></a>
         <a href="#view-help"><strong>도움말 →</strong><span>자주 묻는 질문 확인하기</span></a>
       </div>
     </section>
-    <section id="alert-area" data-home-section class="alerts" hidden></section>
+
 
     <!-- 1. 맞춤 진단 -->
     <section id="diagnose" data-home-section class="panel">
@@ -224,6 +223,14 @@
   </aside>
   </main>
 
+  <details class="sf-notice">
+    <summary>🔔 공고 알림</summary>
+    <section class="sf-notice-popup" aria-label="공고 알림 목록">
+      <h2>공고 알림</h2>
+      <div id="alert-area" class="alerts"></div>
+    </section>
+  </details>
+
   <div id="toast" class="toast" hidden></div>
 
   <footer class="footer">Find Support · Bucheon university</footer>
@@ -234,7 +241,7 @@
   </dialog>
   <script src="js/engine.js"></script>
   <script src="data/programs.js"></script>
-  <script src="app.js?v=calendar-motion-3"></script>
+  <script src="app.js?v=notice-all-views-2"></script>
 
 <script>
 (() => {
