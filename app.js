@@ -918,8 +918,8 @@
           </div>
           <div class="cal-item-actions">
             <button type="button" class="btn small" data-opening-id="${esc(p.id)}" aria-haspopup="dialog">자세히 보기</button>
-            ${left >= 0 ? `<button type="button" class="btn small" data-alert="${esc(p.id)}">${alertIds().includes(p.id) ? "알림 끄기" : "마감 알림"}</button>` : ""}
-            <button type="button" class="btn small" data-ics="${esc(p.id)}">캘린더 저장</button>
+            ${left >= 0 ? `<button type="button" class="btn small sf-icon-action" data-alert="${esc(p.id)}">${actionIcon("bell")}${alertIds().includes(p.id) ? "알림 끄기" : "마감 알림"}</button>` : ""}
+            <button type="button" class="btn small sf-icon-action" data-ics="${esc(p.id)}">${actionIcon("cal")}캘린더 저장</button>
           </div>
         </li>`;
       }).join("")
