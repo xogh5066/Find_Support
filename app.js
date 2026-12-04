@@ -286,6 +286,56 @@
     </div>`;
   }
 
+  /* ---------- 진단 초기화 확인 모달 ---------- */
+  function openResetConfirmModal(triggerEl, onConfirm) {
+    let dialog = document.getElementById("sf-reset-dialog");
+    if (!dialog) {
+      document.body.insertAdjacentHTML("beforeend", `
+        <dialog id="sf-reset-dialog" class="sf-confirm-dialog" aria-labelledby="sf-reset-title">
+          <div class="sf-confirm-box">
+            <h3 id="sf-reset-title" class="sf-confirm-title">입력한 진단 답변과 저장된 맞춤 결과를 초기화할까요?</h3>
+            <div class="sf-confirm-actions">
+              <button type="button" class="btn sf-confirm-cancel" data-reset-cancel>취소</button>
+              <button type="button" class="btn primary sf-confirm-ok" data-reset-ok>확인</button>
+            </div>
+          </div>
+        </dialog>
+      `);
+      dialog = document.getElementById("sf-reset-dialog");
+
+      dialog.addEventListener("click", (e) => {
+        if (e.target === dialog) closeDialog(false);
+      });
+      dialog.addEventListener("cancel", (e) => {
+        e.preventDefault();
+        closeDialog(false);
+      });
+      dialog.querySelector("[data-reset-cancel]").addEventListener("click", () => closeDialog(false));
+      dialog.querySelector("[data-reset-ok]").addEventListener("click", () => closeDialog(true));
+    }
+
+    let closing = false;
+    function closeDialog(confirmed) {
+      if (closing || !dialog.open) return;
+      closing = true;
+      dialog.classList.add("is-closing");
+      setTimeout(() => {
+        dialog.classList.remove("is-closing");
+        dialog.close();
+        closing = false;
+        if (confirmed) {
+          onConfirm();
+        } else {
+          triggerEl?.focus({ preventScroll: true });
+        }
+      }, 170);
+    }
+
+    dialog.classList.remove("is-closing");
+    dialog.showModal();
+    dialog.querySelector("[data-reset-ok]")?.focus({ preventScroll: true });
+  }
+
   /* ---------- 진단 마법사 ---------- */
   function chipGroup(field, items, selected) {
     return `<div class="chips">${items.map(([v, label]) => `
@@ -1183,7 +1233,7 @@
       dataMode: AI.mode,
       profile: {
         need: raw?.saved ? raw.need : null, status: pr.status, grade: pr.grade, region: pr.region, district: pr.district, age: pr.age,
-        household: pr.household, size: raw?.saved ? pr.size : null, income: pr.income, gpa: pr.gpa, employed: pr.employed
+        household: pr.household, size: raw?.saved ? raw.size : null, income: pr.income, gpa: pr.gpa, employed: pr.employed
       },
       memos: [...AI.memos, typed].filter(Boolean)
     };
@@ -1351,16 +1401,17 @@
       toast("맞춤 결과를 만들었어요");
     });
 
-    $("#wiz-reset").addEventListener("click", () => {
-      if (!window.confirm("입력한 진단 답변과 저장된 맞춤 결과를 초기화할까요?")) return;
-      store(K.profile, null);
-      Object.assign(wiz, initialWizard());
-      pages.reco = 1;
-      $("#reco-list").replaceChildren();
-      renderWizard();
-      renderAll();
-      $("#wiz-body input")?.focus();
-      toast("진단 입력을 초기화했어요");
+    $("#wiz-reset").addEventListener("click", (e) => {
+      openResetConfirmModal(e.currentTarget, () => {
+        store(K.profile, null);
+        Object.assign(wiz, initialWizard());
+        pages.reco = 1;
+        $("#reco-list").replaceChildren();
+        renderWizard();
+        renderAll();
+        $("#wiz-body input")?.focus();
+        toast("진단 입력을 초기화했어요");
+      });
     });
 
     $("#restart").addEventListener("click", () => {
