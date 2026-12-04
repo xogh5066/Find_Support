@@ -378,6 +378,48 @@
     dialog.querySelector("[data-reset-ok]")?.focus({ preventScroll: true });
   }
 
+  /* ---------- 내 데이터 모두 지우기 확인 모달 (진단 초기화 모달과 같은 디자인) ---------- */
+  function openClearDataModal(triggerEl, onConfirm) {
+    let dialog = document.getElementById("sf-clear-dialog");
+    if (!dialog) {
+      document.body.insertAdjacentHTML("beforeend", `
+        <dialog id="sf-clear-dialog" class="sf-confirm-dialog" aria-labelledby="sf-clear-title" aria-describedby="sf-clear-desc">
+          <div class="sf-confirm-box">
+            <div>
+              <h3 id="sf-clear-title" class="sf-confirm-title">내 데이터를 모두 지울까요?</h3>
+              <p id="sf-clear-desc" class="sf-confirm-desc">진단 답변, 저장한 공고, 서류 체크, 상담 메모를 이 브라우저에서 모두 지울까요? 되돌릴 수 없어요.</p>
+            </div>
+            <div class="sf-confirm-actions">
+              <button type="button" class="btn sf-confirm-cancel" data-clear-cancel>취소</button>
+              <button type="button" class="btn primary sf-confirm-ok sf-confirm-danger" data-clear-ok>확인</button>
+            </div>
+          </div>
+        </dialog>
+      `);
+      dialog = document.getElementById("sf-clear-dialog");
+      dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog._close?.(false); });
+      dialog.addEventListener("cancel", (e) => { e.preventDefault(); dialog._close?.(false); });
+      dialog.querySelector("[data-clear-cancel]").addEventListener("click", () => dialog._close?.(false));
+      dialog.querySelector("[data-clear-ok]").addEventListener("click", () => dialog._close?.(true));
+    }
+    let closing = false;
+    dialog._close = (confirmed) => {
+      if (closing || !dialog.open) return;
+      closing = true;
+      dialog.classList.add("is-closing");
+      setTimeout(() => {
+        dialog.classList.remove("is-closing");
+        dialog.close();
+        closing = false;
+        if (confirmed) onConfirm();
+        else triggerEl?.focus({ preventScroll: true });
+      }, 170);
+    };
+    dialog.classList.remove("is-closing");
+    dialog.showModal();
+    dialog.querySelector("[data-clear-cancel]")?.focus({ preventScroll: true });
+  }
+
   /* ---------- 진단 마법사 ---------- */
   function chipGroup(field, items, selected) {
     return `<div class="chips">${items.map(([v, label]) => `
@@ -1269,12 +1311,11 @@
       def.hidden = !opening;
       def.innerHTML = opening ? `<strong>${esc(term.dataset.term)}</strong><p>${esc(term.dataset.def)}</p>` : "";
     }));
-    $("#help-clear")?.addEventListener("click", () => {
-      if (!confirm("진단 답변, 저장한 공고, 서류 체크, 상담 메모를 이 브라우저에서 모두 지울까요? 되돌릴 수 없어요.")) return;
+    $("#help-clear")?.addEventListener("click", (e) => openClearDataModal(e.currentTarget, () => {
       Object.values(K).forEach((key) => { try { localStorage.removeItem(key); } catch {} });
       location.hash = "#home";
       location.reload();
-    });
+    }));
     renderHelpSide();
   }
 
