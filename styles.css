@@ -980,3 +980,204 @@ body:has(#sf-program-dialog[open]){overflow:hidden}
   box-shadow: 0 4px 12px rgba(20, 32, 51, 0.08);
   color: var(--text, #142033);
   z-index: 3;
+}
+
+.sf-carousel-btn.sf-nav-standalone.btn:hover {
+  border-color: var(--primary, #1559d6);
+  color: var(--primary, #1559d6);
+}
+
+.sf-carousel-btn .sf-nav-arrow {
+  width: 30px;
+  height: 30px;
+}
+
+.sf-carousel-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.sf-carousel-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+}
+
+.sf-carousel-dots button {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--border, #cbd5e1);
+  cursor: pointer;
+  transition: width 0.25s ease, background-color 0.25s ease;
+}
+
+.sf-carousel-dots button:hover {
+  background: var(--muted, #64748b);
+}
+
+.sf-carousel-dots button.is-active {
+  width: 22px;
+  background: var(--primary, #1559d6);
+}
+
+.sf-carousel-counter {
+  font-size: 0.84rem;
+  color: var(--muted, #536379);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 720px) {
+  .sf-carousel-slide {
+    flex: 0 0 78%;
+  }
+  .sf-carousel-btn.sf-nav-standalone.btn {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    flex-basis: 36px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-carousel-track,
+  .sf-carousel-slide,
+  .sf-carousel-dots button {
+    transition: none !important;
+  }
+}
+
+/* ---------- Custom Confirm Modal (#sf-reset-dialog) ---------- */
+.sf-confirm-dialog {
+  width: min(420px, calc(100vw - 32px));
+  padding: 0;
+  border: 1px solid var(--border, #dce4ef);
+  border-radius: 20px;
+  background: var(--surface, #ffffff);
+  color: var(--text, #142033);
+  box-shadow: 0 24px 60px rgba(9, 17, 31, 0.24);
+  overflow: hidden;
+  margin: auto;
+}
+
+.sf-confirm-dialog::backdrop {
+  background: rgba(9, 17, 31, 0.56);
+  backdrop-filter: blur(4px);
+  animation: sf-dialog-backdrop-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.sf-confirm-dialog[open] {
+  animation: sf-dialog-zoom-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.sf-confirm-dialog.is-closing {
+  animation: sf-dialog-zoom-out 0.17s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.sf-confirm-dialog.is-closing::backdrop {
+  animation: sf-dialog-backdrop-out 0.17s ease forwards;
+}
+
+body:has(.sf-confirm-dialog[open]) {
+  overflow: hidden;
+}
+
+.sf-confirm-box {
+  padding: 24px 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.sf-confirm-title {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 700;
+  line-height: 1.48;
+  letter-spacing: -0.02em;
+  color: var(--text, #142033);
+  word-break: keep-all;
+}
+
+.sf-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+}
+
+.sf-confirm-actions .btn {
+  min-width: 76px;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  font-size: 0.92rem;
+}
+
+.sf-confirm-cancel {
+  background: var(--surface-2, #eef3fa);
+  border-color: var(--border, #dce4ef);
+  color: var(--text, #142033);
+  font-weight: 600;
+}
+
+.sf-confirm-cancel:hover {
+  background: #e2eaf6;
+}
+
+@keyframes sf-dialog-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes sf-dialog-backdrop-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes sf-dialog-zoom-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes sf-dialog-zoom-out {
+  from {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.95) translateY(4px);
+  }
+}
+
+@media (max-width: 480px) {
+  .sf-confirm-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .sf-confirm-actions .btn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-confirm-dialog[open],
+  .sf-confirm-dialog.is-closing,
+  .sf-confirm-dialog::backdrop,
+  .sf-confirm-dialog.is-closing::backdrop {
+    animation: none !important;
+  }
+}
