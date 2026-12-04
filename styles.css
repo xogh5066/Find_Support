@@ -1250,3 +1250,15 @@ body[data-sf-view="explore"] #explore {
   }
   body[data-sf-view="explore"] #ex-list > .card { min-width:0; width:100%; }
 }
+
+/* Hide scrollbar indicators in Explore without disabling scroll. */
+html:has(> body[data-sf-view="explore"]),
+body[data-sf-view="explore"],
+body[data-sf-view="explore"] #ex-list {
+  scrollbar-width: none;
+}
+html:has(> body[data-sf-view="explore"])::-webkit-scrollbar,
+body[data-sf-view="explore"]::-webkit-scrollbar,
+body[data-sf-view="explore"] #ex-list::-webkit-scrollbar {
+  display: none;
+}
