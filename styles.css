@@ -1212,7 +1212,7 @@ body:has(.sf-confirm-dialog[open]) {
 body:not([data-sf-view="explore"]) [data-subview="explore"],
 body:not([data-sf-view="mine"]) [data-subview="mine"],
 body:not([data-sf-view="help"]) [data-subview="help"] { display:none !important; }
-body[data-sf-view]:not([data-sf-view="home"]) :is(.hero,.sf-calendar-rail,[data-home-section]) { display:none !important; }
+body[data-sf-view]:not([data-sf-view="home"]) :is(.hero,[data-home-section]) { display:none !important; }
 body[data-sf-view]:not([data-sf-view="home"]):not([data-sf-view="explore"]) .sf-workspace { display:block; max-width:1160px; margin:24px auto 0; }
 body[data-sf-view]:not([data-sf-view="home"]) .sf-workspace > .container { padding-inline:16px; }
 [data-subview] { grid-column:1/-1; }
@@ -1262,3 +1262,34 @@ body[data-sf-view="explore"]::-webkit-scrollbar,
 body[data-sf-view="explore"] #ex-list::-webkit-scrollbar {
   display: none;
 }
+
+body:is([data-sf-view="mine"],[data-sf-view="help"]) .sf-calendar-rail {display:none}
+
+/* Shared deadline calendar: borderless dates and a lightweight draw animation. */
+#calendar .day {border-color:transparent;background:transparent}
+#calendar .day:not(.blank):hover {background:#eff4fb}
+#calendar .day.sel, #calendar .day.sel:hover {background:#e8efff;color:#1748a0}
+#calendar .day.sel span {color:#1748a0}
+#calendar .sf-calendar-icon {background:#164bc8;color:#fff;display:grid;place-items:center}
+@keyframes sf-calendar-draw {from {stroke-dashoffset:1} to {stroke-dashoffset:0}}
+@media (prefers-reduced-motion:no-preference) {
+  #calendar .sf-calendar-icon svg > * {stroke-dasharray:1;animation:sf-calendar-draw 1s ease-out both}
+  #calendar .sf-calendar-icon:hover svg > * {animation-name:sf-calendar-draw-hover}
+  @keyframes sf-calendar-draw-hover {from {stroke-dashoffset:1} to {stroke-dashoffset:0}}
+}
+body[data-sf-view="explore"] .sf-calendar-rail {position:static;width:calc(100% - 32px);padding:0;margin:0 auto 24px;max-height:none;overflow:visible}
+@media(min-width:1180px) {
+  body[data-sf-view="explore"] main.sf-workspace {display:grid;width:calc(100% - 32px);max-width:2240px;grid-template-columns:minmax(0,1fr) minmax(290px,330px);gap:16px;align-items:start}
+  body[data-sf-view="explore"] #explore {width:100%}
+  body[data-sf-view="explore"] .sf-calendar-rail {position:sticky;top:76px;width:100%;margin:0;max-height:calc(100dvh - 92px);overflow:auto;scrollbar-width:none}
+}
+
+/* Preserve calendar geometry when the month or selected day changes. */
+#calendar .cal-grid { grid-template-rows: 24px repeat(6, 44px); }
+#calendar .cal-grid > .day { height:44px; min-height:44px; box-sizing:border-box; }
+#calendar #cal-caption { min-block-size:3em; }
+#calendar #cal-list { align-content:start; overflow-anchor:none; }
+#calendar, .sf-calendar-rail { overflow-anchor:none; }
+#calendar .panel-head, #calendar .panel-head .step { animation:none; }
+
+#calendar .cal-grid { overflow:clip; }
