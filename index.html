@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>지원 제도 한눈에 찾기</title>
   <script>(()=>{let t;try{t=localStorage.getItem('sf-theme')}catch{} document.documentElement.dataset.theme=t==='dark'?'dark':'light'})();</script>
-  <link rel="stylesheet" href="styles.css?v=theme-ai-guide-4">
+  <link rel="stylesheet" href="styles.css?v=gestalt-1">
 </head>
 <body>
   <button id="sf-theme-toggle" type="button" role="switch" aria-label="다크 모드" aria-checked="false"><span aria-hidden="true" class="sf-theme-sun">☀</span><span aria-hidden="true" class="sf-theme-moon">☾</span><span aria-hidden="true" class="sf-theme-knob"></span></button>
@@ -25,7 +25,11 @@
       <span class="eyebrow"><span class="brand-mark" aria-hidden="true">F</span> Find Support</span>
       <h1>나에게 맞는 지원,<br><span>놓치지 않도록.</span></h1>
       <p class="hero-sub">장학금·주거·긴급지원을 내 조건으로 걸러서 보여주고, 서류 준비부터 마감 알림까지 한 번에 관리합니다.</p>
-      <a class="btn primary big" href="#diagnose">내가 받을 수 있는 지원 찾기 →</a>
+      <div class="sf-start" role="group" aria-label="시작 방법 고르기">
+        <a class="btn primary big" href="#diagnose">내가 받을 수 있는 지원 찾기 →</a>
+        <a class="btn sf-start-ai" href="#ai">AI 상담으로 시작하기</a>
+      </div>
+      <p class="sf-start-hint"><span>맞춤 진단 · 5단계 질문에 답하기</span><span>AI 상담 · 내 상황을 문장으로 설명하기</span></p>
       <p class="notice">시연용 가상 공고 · 실제 신청은 공식 기관에서 확인하세요.</p>
     </div>
   </header>
@@ -247,7 +251,7 @@
   </dialog>
   <script src="js/engine.js"></script>
   <script src="data/programs.js"></script>
-  <script src="app.js?v=mine-workflow-2"></script>
+  <script src="app.js?v=gestalt-1"></script>
 
 <script>
 (() => {
