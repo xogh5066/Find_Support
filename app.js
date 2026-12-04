@@ -760,16 +760,37 @@
   /* ---------- 내 지원 (즐겨찾기 · 서류 · 진행) ---------- */
   const cmp = new Set();
 
+  function mineCategory(p, fav) {
+    if (["신청 완료","결과대기","선정","탈락"].includes(fav.stage)) return "submitted";
+    return p.applyEnd && p.applyEnd < today() ? "expired" : "prepare";
+  }
+  function applyMineFilter() {
+    const value = $("#mine-filter").value;
+    const cards = [...$("#mine-list").querySelectorAll("[data-mine-category]")];
+    cards.forEach(card => { card.hidden = value !== "all" && card.dataset.mineCategory !== value; });
+    $("#mine-filter-empty").hidden = !cards.length || cards.some(card => !card.hidden);
+  }
+  $("#mine-filter").addEventListener("change", applyMineFilter);
+
   function renderMine() {
     const f = favs();
     const ids = Object.keys(f).filter((id) => findProgram(id));
     const list = $("#mine-list");
+    const openDocs = new Set([...list.querySelectorAll(".mine-docs[open]")].map(el => el.closest("[data-mine-card]").dataset.mineCard));
+    const priority = $("#mine-priority");
+    const savedChecks = checksStore();
+    const unchecked = p => p.docs.filter((_, i) => !savedChecks[p.id]?.[i]);
+    const next = ids.map(findProgram).filter(p => mineCategory(p, f[p.id]) === "prepare" && unchecked(p).length)
+      .sort((a,b) => (a.applyEnd || "9999").localeCompare(b.applyEnd || "9999"))[0];
+    priority.hidden = !next;
+    priority.innerHTML = next ? `<strong>다음 할 일</strong> · ${esc(next.name)}<br>${next.applyEnd ? `${esc(next.applyEnd)} 마감` : "상시 모집"} · ${esc(unchecked(next)[0].name)} 미확인 (남은 서류 ${unchecked(next).length}개) · <button type="button" class="btn small" data-mine-focus="${esc(next.id)}">공고로 이동</button>` : "";
     if (!ids.length) {
       list.innerHTML = emptyHTML(
         "아직 저장한 지원이 없어요",
         "카드의 ☆ 즐겨찾기를 누르면 여기서 서류 준비와 진행 상황을 관리할 수 있어요."
       );
       $("#compare").hidden = true;
+      applyMineFilter();
       return;
     }
     const c = checksStore();
@@ -781,26 +802,31 @@
       const pct = E.progress(done, p.docs.length);
       const changed = E.changedSince(fav, p);
       return `
-        <article class="track ${changed ? "changed" : ""}" data-result-stage="${esc(fav.stage || "")}" style="--i:${i}">
+        <article tabindex="-1" data-mine-card="${esc(id)}" data-mine-category="${mineCategory(p,fav)}" class="track ${changed ? "changed" : ""}" data-result-stage="${esc(fav.stage || "")}" style="--i:${i}">
           <div class="track-head">
             <div>
               <span class="org">${esc(p.provider)} · ${esc(p.org)}</span>
               <h3>${esc(p.name)}</h3>
             </div>
-            <div class="track-actions">
-              <label class="cmp"><input type="checkbox" data-cmp="${esc(id)}" ${cmp.has(id) ? "checked" : ""}> 비교</label>
-              <button type="button" class="btn small" data-remove="${esc(id)}">삭제</button>
-            </div>
+
           </div>
           ${changed ? `<div class="change-note">🔄 공고 정보가 ${esc(p.updatedAt)}에 바뀌었어요. 조건을 다시 확인하세요.
             <button type="button" class="btn small" data-ack="${esc(id)}">확인함</button></div>` : ""}
+          <div class="deadline-note">${p.applyEnd ? `마감 ${esc(p.applyEnd)}` : "상시 모집"}</div>
+
           <label class="stage-row">진행 단계
             <select data-stage="${esc(id)}">
-              ${!["결과대기", "선정", "탈락"].includes(fav.stage) ? '<option value="" disabled selected>선택해 주세요</option>' : ""}
-              ${["결과대기", "선정", "탈락"].map((s) => `<option ${s === fav.stage ? "selected" : ""}>${esc(s)}</option>`).join("")}
+              ${!["준비 중", "신청 완료", "결과대기", "선정", "탈락"].includes(fav.stage) ? '<option value="" disabled selected>선택해 주세요</option>' : ""}
+              ${["준비 중", "신청 완료", "결과대기", "선정", "탈락"].map((s) => `<option ${s === fav.stage ? "selected" : ""}>${esc(s)}</option>`).join("")}
             </select>
           </label>
           <div class="progress"><div class="bar" style="width:${pct}%"></div><span>서류 준비 ${pct}%</span></div>
+          <p class="mine-doc-count">서류 ${done}/${p.docs.length} 완료${p.docs.length ? ` · ${p.docs.length-done}개 남음` : ' · 등록된 서류 안내 없음'}</p>
+          <details class="mine-docs" ${openDocs.has(id) ? "open" : ""}><summary>서류 준비 계속하기</summary>
+          <details class="mine-prep"><summary>신청 준비 도와줘</summary>
+            ${p.applyEnd && p.applyEnd < today() ? '<p>마감일이 지났어요. 공고에서 추가 모집 여부를 확인하세요.</p>' : p.docs.length === 0 ? '<p>등록된 공고 정보에 제출서류 안내가 없어요. 공고 원문을 확인하세요.</p>' : p.docs.some((_, k) => !checked[k]) ? `<ol>${p.docs.filter((_, k) => !checked[k]).slice(0,3).map(d => `<li>${esc(d.name)} 확인${d.how ? ` — ${esc(d.how)}` : " · 발급·제출 방법은 등록 정보에서 확인되지 않아요."}</li>`).join("")}</ol>` : '<p>등록된 서류는 모두 체크했어요. 제출 전에 공고 원문과 대조하세요.</p>'}
+            <small>근거: 등록된 공고의 제출서류 정보와 내 체크리스트</small>
+          </details>
           <ul class="doc-list">
             ${p.docs.map((d, k) => `
               <li>
@@ -811,9 +837,15 @@
                 </label>
               </li>`).join("")}
           </ul>
-          <div class="deadline-note">${p.applyEnd ? `마감 ${esc(p.applyEnd)}` : "상시 모집"}</div>
+          </details>
+            <div class="track-actions">
+              <label class="cmp"><input type="checkbox" data-cmp="${esc(id)}" ${cmp.has(id) ? "checked" : ""}> 비교</label>
+              <button type="button" class="btn small" data-remove="${esc(id)}">삭제</button>
+            </div>
+
         </article>`;
     }).join("");
+    applyMineFilter();
     renderCompare(ids);
   }
 
@@ -1705,3 +1737,12 @@
     if (e.key === 'Escape' && notice.open) { notice.open = false; hoverOpen = false; trigger.focus(); }
   });
 })();
+
+document.getElementById("mine-priority")?.addEventListener("click", event => {
+  const button = event.target.closest("[data-mine-focus]");
+  if (!button) return;
+  const card = [...document.querySelectorAll("[data-mine-card]")].find(el => el.dataset.mineCard === button.dataset.mineFocus);
+  if (card?.hidden) { document.getElementById("mine-filter").value = "prepare"; document.getElementById("mine-filter").dispatchEvent(new Event("change")); }
+  card?.focus({preventScroll:true});
+  card?.scrollIntoView({block:"start"});
+});
