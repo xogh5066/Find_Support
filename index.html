@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>지원 제도 한눈에 찾기</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=calendar-motion-3">
 </head>
 <body>
   <header class="hero">
@@ -207,7 +207,7 @@
   <aside class="sf-calendar-rail" aria-label="마감 일정 바로 보기">
     <section id="calendar" class="panel">
       <div class="panel-head">
-        <span class="step">3</span>
+        <span class="step sf-calendar-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M21 10V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6M8 2v4m8-4v4M3 9h18"/><circle pathLength="1" cx="17.5" cy="17.5" r="4.5"/><path pathLength="1" d="M17.5 15v2.5l1.5 1"/></svg></span>
         <div class="grow">
           <h2>마감 일정</h2>
           <p class="muted">마감 7일 · 3일 · 1일 전과 당일에 알림을 받을 수 있어요.</p>
@@ -220,7 +220,7 @@
       </div>
       <div id="cal-grid" class="cal-grid"></div>
       <p id="cal-caption" class="muted count-line"></p>
-      <ul id="cal-list" class="cal-list"></ul>
+      <ul id="cal-list" class="cal-list" tabindex="0" aria-label="마감 공고 목록"></ul>
     </section>
   </aside>
   </main>
@@ -235,7 +235,7 @@
   </dialog>
   <script src="js/engine.js"></script>
   <script src="data/programs.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=calendar-motion-3"></script>
 
 <script>
 (() => {
