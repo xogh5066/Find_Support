@@ -407,7 +407,7 @@
           <label class="field"><span>재학 · 신분 상태 <b class="req">*</b></span>
             ${selectHTML("w-status", STATUS_OPTIONS, wiz.status, "선택해 주세요")}</label>
           <label class="field"><span>학년 <em>(선택)</em></span>
-            ${selectHTML("w-grade", ["1", "2", "3", "4", "5", "6"], wiz.grade, "선택 안 함")}</label>`;
+            ${selectHTML("w-grade", ["1", "2", "3", "4"], wiz.grade, "선택 안 함")}</label>`;
       case 2:
         return `
           <div class="region-grid">
@@ -961,7 +961,7 @@
   }
 
   /* ---------- 알림 · 배너 ---------- */
-  const ALERT_PAGE_SIZE = 4;
+  const ALERT_PAGE_SIZE = 3;
   let alertPage = 1;
   function renderAlerts(focusDelta = 0) {
     const t = today();
@@ -1307,29 +1307,71 @@
     const tips = new Map((a.tips || []).map(x => [x.programId, x.text]));
     const nameOf = id => byId.get(id)?.name || findProgram(id)?.name || "지원 공고";
     const notes = (title, values) => values?.length ? `<h4>${title}</h4><ul>${values.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+    // Result-card building blocks (presentation only; values come from the server response as before)
+    const icon = (d) => `<svg class="sfr-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${d}</svg>`;
+    const ICON = {
+      ok: icon('<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.7 2.7L16.5 9"/>'),
+      hold: icon('<path d="M12 3.5 21.5 20h-19Z"/><path d="M12 10v4.5M12 17.4v.1"/>'),
+      none: icon('<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>'),
+      cal: icon('<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/>'),
+      doc: icon('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>'),
+      next: icon('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+      spark: icon('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/>')
+    };
+    const reviewKind = s => !s ? "" : /보류|다름/.test(s) ? "hold" : /미완료/.test(s) ? "none" : /일치/.test(s) ? "ok" : "none";
+    const splitName = name => { const m = /^\s*\[([^\]]+)\]\s*(.*)$/.exec(name || ""); return m ? { src: m[1], title: m[2] } : { src: "", title: name || "지원 공고" }; };
+    const docItems = text => {
+      const parts = String(text || "").split(/(?:^|\s)[○ㅇ◦●•]\s+/).map(s => s.replace(/[,\s]+$/, "").trim()).filter(Boolean);
+      return parts.length ? parts : [];
+    };
+    const docsHTML = text => {
+      const items = docItems(text);
+      if (!items.length) return `<dd>미확인</dd>`;
+      if (items.length === 1) return `<dd>${esc(items[0])}</dd>`;
+      const li = s => `<li>${esc(s)}</li>`;
+      return `<dd><ul class="sfr-docs">${items.slice(0, 3).map(li).join("")}</ul>${items.length > 3 ? `<details class="sfr-more"><summary>나머지 ${items.length - 3}개 보기</summary><ul class="sfr-docs">${items.slice(3).map(li).join("")}</ul></details>` : ""}</dd>`;
+    };
     const detailFor = id => {
       const x = a.priority.find(item => item.programId === id);
       if (!x) return null;
       const rawUrl = byId.get(id)?.url || findProgram(id)?.url;
       let url;
       try { const u = new URL(rawUrl); if (["https:", "http:"].includes(u.protocol)) url = u.href; } catch {}
-      const pairs = [["먼저 할 일", x.firstAction || x.nextAction], ["마감일", x.deadline], ["준비 서류", x.documents]];
-      return {title: nameOf(id), html: `<p><strong>${aiModeLabel()}</strong> · ${esc(x.status || x.reason || "")}</p>
-        ${x.reviewStatus ? `<p><strong>교차 검토:</strong> ${esc(x.reviewStatus)}</p>` : ""}
-        <dl class="sf-ai-facts">${pairs.map(([label, value]) => `<div><dt>${label}</dt><dd>${esc(value || "미확인")}</dd></div>`).join("")}</dl>
-        ${notes("확인할 조건", x.pending)}
-        ${tips.has(id) ? `<h4>AI 조언</h4><p>${esc(tips.get(id))}</p><p class="muted">AI 조언은 참고용이며 별도로 교차 검증한 문장이 아닙니다.</p>` : ''}
-        ${AI.mode === "demo" ? '<p>시연용 공고는 실제로 신청할 수 없어요.</p>' : url ? `<div class="sf-ai-card-footer"><a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener noreferrer">공고 원문 보기 ↗</a></div>` : '<p class="muted">연결할 공식 원문 링크가 제공되지 않았어요.</p>'}
+      const kind = reviewKind(x.reviewStatus);
+      const next = x.firstAction || x.nextAction;
+      return {title: nameOf(id), kind, html: `
+        ${x.reviewStatus ? `<p class="sfr-review is-${kind}">${ICON[kind] || ""}<span><span class="sfr-sr">교차 검토: </span>${esc(x.reviewStatus)}</span></p>` : ""}
+        <div class="sfr-next">${ICON.next}<div><span class="sfr-label">먼저 할 일</span><strong>${esc(next || "공식 공고 원문 확인")}</strong></div></div>
+        <dl class="sfr-facts">
+          <div><dt>${ICON.cal}마감일</dt><dd>${esc(x.deadline || "미확인")}</dd></div>
+          <div><dt>${ICON.doc}준비 서류</dt>${docsHTML(x.documents)}</div>
+        </dl>
+        ${x.pending?.length ? `<div class="sfr-pending"><span class="sfr-label">확인할 조건</span><ul class="sfr-tags">${x.pending.map(p => `<li>${esc(p)}</li>`).join("")}</ul></div>` : ""}
+        ${tips.has(id) ? `<div class="sfr-tip"><span class="sfr-label">${ICON.spark}AI 조언</span><p>${esc(tips.get(id))}</p><small>AI 조언은 참고용이며 별도로 교차 검증한 문장이 아닙니다.</small></div>` : ''}
+        ${AI.mode === "demo" ? '<p class="sfr-note">시연용 공고는 실제로 신청할 수 없어요.</p>' : url ? `<div class="sf-ai-card-footer"><a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener noreferrer">공고 원문 보기 ↗</a></div>` : '<p class="sfr-note">연결할 공식 원문 링크가 제공되지 않았어요.</p>'}
         `};
     };
-    const list = `<p><strong>${aiModeLabel()}</strong> · ${esc(data.model || "AI 상담")}</p>
-      ${AI.mode === "demo" ? '<p>실제로 신청할 수 없는 가상 공고입니다.</p>' : ''}
-      <p>${esc(a.summary)}</p>
-      ${a.priority.length ? `<h3>추천 후보 및 검토 결과</h3><ol class="sf-ai-cards">${a.priority.map((x, i) => `
-        <li><h4>${i + 1}. ${esc(nameOf(x.programId))}</h4>${detailFor(x.programId)?.html || ""}</li>`).join("")}</ol>` : ''}
+    const kinds = a.priority.map(x => reviewKind(x.reviewStatus));
+    const count = k => kinds.filter(v => v === k).length;
+    const stats = a.priority.length ? `<ul class="sfr-stats" aria-label="결과 요약">
+        <li><b>${a.priority.length}</b><span>추천 후보</span></li>
+        <li class="is-ok"><b>${count("ok")}</b><span>검토 일치</span></li>
+        <li class="is-hold"><b>${count("hold")}</b><span>추천 보류</span></li>
+        ${count("none") ? `<li class="is-none"><b>${count("none")}</b><span>검토 미완료</span></li>` : ""}
+      </ul>` : "";
+    const list = `<div class="sfr-head"><span class="sfr-mode">${aiModeLabel()}</span><span class="sfr-model">${esc(data.model || "AI 상담")}</span></div>
+      ${AI.mode === "demo" ? '<p class="sfr-note">실제로 신청할 수 없는 가상 공고입니다.</p>' : ''}
+      <p class="sfr-summary">${esc(a.summary)}</p>
+      ${stats}
+      ${a.priority.length ? `<h3 class="sfr-section">추천 후보 및 검토 결과</h3><ol class="sf-ai-cards">${a.priority.map((x, i) => {
+        const d = detailFor(x.programId), n = splitName(nameOf(x.programId));
+        return `<li class="sfr-card is-${d?.kind || "none"}">
+          <div class="sfr-top"><span class="sfr-rank" aria-label="${i + 1}순위">${i + 1}</span>${n.src ? `<span class="sfr-src">${esc(n.src)}</span>` : ""}${x.status || x.reason ? `<span class="sfr-phase">${esc(x.status || x.reason)}</span>` : ""}</div>
+          <h4 class="sfr-title">${esc(n.title)}</h4>${d?.html || ""}</li>`;
+      }).join("")}</ol>` : ''}
       ${notes("마감 임박", a.urgentDeadlines?.map(x => `${nameOf(x.programId)} — ${x.message}`))}
       ${notes("더 알려주면 좋은 정보", a.missingInfo)}${notes("주의", a.cautions)}
-      <p class="muted">${esc(data.disclaimer || "")}</p>`;
+      <p class="sfr-disclaimer">${esc(data.disclaimer || "")}</p>`;
     showAiResult(a.priority.length ? `먼저 확인할 공고 ${a.priority.length}건을 정리했어요.` : "상담 결과를 확인해 주세요.", list);
   }
 
@@ -1721,22 +1763,12 @@
   const notice = document.querySelector('.sf-notice');
   const trigger = notice?.querySelector('summary');
   if (!trigger) return;
-  let hoverOpen = false;
-  notice.addEventListener('pointerenter', e => {
-    if (e.pointerType === 'mouse' && !notice.open) { notice.open = true; hoverOpen = true; }
-  });
-  notice.addEventListener('pointerleave', () => {
-    if (hoverOpen && !notice.contains(document.activeElement)) notice.open = false;
-  });
-  trigger.addEventListener('click', e => {
-    if (hoverOpen && notice.open && e.detail > 0) { e.preventDefault(); }
-    hoverOpen = false;
-  });
+  // 공고 알림은 클릭(또는 키보드)으로만 열립니다. 마우스를 올리는 것만으로는 열리지 않아요.
   document.addEventListener('pointerdown', e => {
-    if (!notice.contains(e.target)) { notice.open = false; hoverOpen = false; }
+    if (!notice.contains(e.target)) notice.open = false;
   });
   notice.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && notice.open) { notice.open = false; hoverOpen = false; trigger.focus(); }
+    if (e.key === 'Escape' && notice.open) { notice.open = false; trigger.focus(); }
   });
 })();
 
