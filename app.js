@@ -68,7 +68,7 @@
   const navArrow = (dir) => `<svg class="sf-nav-arrow" data-dir="${dir}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="${dir < 0 ? 'm13.5 8.5-3.5 3.5 3.5 3.5' : 'm10.5 8.5 3.5 3.5-3.5 3.5'}"/></svg>`;
   const navStyle = document.createElement('style');
   navStyle.textContent = `
-    [data-page-delta],[data-alert-page],#cal-prev,#cal-next{display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+    [data-page-delta],[data-alert-page],[data-carousel-dir],#cal-prev,#cal-next{display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
     button.sf-nav-standalone.btn{width:36px;height:36px;min-width:36px;padding:0;border:0;background:transparent!important;box-shadow:none;color:inherit;border-radius:50%}
     button.sf-nav-standalone.btn:not(:disabled):hover{color:var(--primary,#2469e6)}
     button.sf-nav-standalone.btn:focus-visible{outline:2px solid var(--primary,#2469e6);outline-offset:2px}
@@ -413,21 +413,141 @@
       <button type="button" class="btn small sf-nav-standalone" aria-label="다음 페이지" data-page-list="${key}" data-page-delta="1" ${current === total ? 'disabled' : ''}>${navArrow(1)}</button>`;
     return items.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
   }
+
+  /* ---------- 맞춤 진단 포커스 스케일링 슬라이더 ---------- */
+  const recoCarousel = { index: 0, items: [] };
+
+  function updateRecoCarousel(animate = true) {
+    const track = $("#reco-track");
+    const viewport = $("#reco-viewport");
+    if (!track || !viewport || !recoCarousel.items.length) return;
+
+    const total = recoCarousel.items.length;
+    const slides = Array.from(track.children);
+    const activeDomIdx = total > 1 ? recoCarousel.index + 1 : 0;
+
+    slides.forEach((slide, idx) => {
+      const dist = Math.abs(idx - activeDomIdx);
+      slide.classList.toggle("is-active", dist === 0);
+      slide.classList.toggle("is-adjacent", dist === 1);
+      slide.classList.toggle("is-far", dist >= 2);
+      slide.setAttribute("aria-hidden", dist > 1 ? "true" : "false");
+    });
+
+    const activeSlide = slides[activeDomIdx];
+    if (!activeSlide) return;
+
+    const slideWidth = activeSlide.offsetWidth;
+    const viewportWidth = viewport.clientWidth;
+    const offset = (viewportWidth - slideWidth) / 2 - activeSlide.offsetLeft;
+
+    track.style.transition = animate ? "" : "none";
+    track.style.transform = `translate3d(${offset}px, 0, 0)`;
+
+    $$("#reco-dots button").forEach((dot, i) => {
+      const isCurrent = i === recoCarousel.index;
+      dot.classList.toggle("is-active", isCurrent);
+      dot.setAttribute("aria-selected", String(isCurrent));
+    });
+
+    const counter = $("#reco-counter");
+    if (counter) counter.textContent = `Slide ${recoCarousel.index + 1} of ${total}`;
+  }
+
+  function stepRecoCarousel(delta) {
+    const total = recoCarousel.items.length;
+    if (total <= 1) return;
+
+    const track = $("#reco-track");
+    const nextIdx = recoCarousel.index + delta;
+
+    if (nextIdx < 0 || nextIdx >= total) {
+      const targetCloneDomIdx = nextIdx < 0 ? 0 : total + 1;
+      const slides = Array.from(track.children);
+      slides.forEach((s, i) => {
+        const d = Math.abs(i - targetCloneDomIdx);
+        s.classList.toggle("is-active", d === 0);
+        s.classList.toggle("is-adjacent", d === 1);
+        s.classList.toggle("is-far", d >= 2);
+      });
+      const cloneSlide = slides[targetCloneDomIdx];
+      const offset = ($("#reco-viewport").clientWidth - cloneSlide.offsetWidth) / 2 - cloneSlide.offsetLeft;
+      track.style.transition = "";
+      track.style.transform = `translate3d(${offset}px, 0, 0)`;
+
+      recoCarousel.index = (nextIdx + total) % total;
+      setTimeout(() => updateRecoCarousel(false), 360);
+      return;
+    }
+
+    recoCarousel.index = nextIdx;
+    updateRecoCarousel(true);
+  }
+
   function renderReco() {
     const pr = getProfile();
     const wrap = $("#reco-wrap");
     wrap.hidden = !pr;
     if (!pr) return;
+
     const t = today();
     const items = E.rank(
-      listingPrograms().filter((p) => pr.cats.includes(p.category) && E.matchesDiscoveryLocation(p, pr)).map((p) => ({ p, r: E.evaluate(p, pr, t) })), pr
+      listingPrograms()
+        .filter((p) => pr.cats.includes(p.category) && E.matchesDiscoveryLocation(p, pr))
+        .map((p) => ({ p, r: E.evaluate(p, pr, t) })),
+      pr
     );
+
     const match = items.filter((x) => x.r.verdict === "match" && x.r.phase !== "closed").length;
     $("#reco-summary").textContent = `${listModeLabel()} · 가능성 높음 ${match}건 · 전체 ${items.length}건`;
-    const visible = pageItems("reco", items);
-    $("#reco-list").innerHTML = items.length
-      ? visible.map((x, i) => cardHTML(x.p, x.r, i)).join("")
-      : emptyHTML(`조건에 맞는 ${listModeLabel()}를 찾지 못했어요`, "관심 분야나 지역 조건을 넓혀 보세요.");
+
+    const list = $("#reco-list");
+    const pagesNav = $("#reco-pages");
+    pagesNav.hidden = true;
+    pagesNav.innerHTML = "";
+
+    if (!items.length) {
+      recoCarousel.items = [];
+      list.className = "cards";
+      list.innerHTML = emptyHTML(`조건에 맞는 ${listModeLabel()}를 찾지 못했어요`, "관심 분야나 지역 조건을 넓혀 보세요.");
+      return;
+    }
+
+    recoCarousel.items = items;
+    recoCarousel.index = 0;
+    list.className = "sf-focus-carousel";
+    list.setAttribute("role", "region");
+    list.setAttribute("aria-roledescription", "carousel");
+    list.setAttribute("aria-label", "맞춤 진단 공고 슬라이더");
+
+    const slidesData = items.length > 1
+      ? [items[items.length - 1], ...items, items[0]]
+      : items;
+
+    const showControls = items.length > 1;
+    list.innerHTML = `
+      <div class="sf-carousel-stage">
+        ${showControls ? `<button type="button" class="btn small sf-nav-standalone sf-carousel-btn prev" data-carousel-dir="-1" aria-label="이전 공고">${navArrow(-1)}</button>` : ""}
+        <div class="sf-carousel-viewport" id="reco-viewport">
+          <div class="sf-carousel-track" id="reco-track">
+            ${slidesData.map((x, i) => `
+              <div class="sf-carousel-slide" role="group" aria-roledescription="slide">
+                ${cardHTML(x.p, x.r, i)}
+              </div>`).join("")}
+          </div>
+        </div>
+        ${showControls ? `<button type="button" class="btn small sf-nav-standalone sf-carousel-btn next" data-carousel-dir="1" aria-label="다음 공고">${navArrow(1)}</button>` : ""}
+      </div>
+      ${showControls ? `
+        <div class="sf-carousel-footer">
+          <div class="sf-carousel-dots" id="reco-dots" role="tablist" aria-label="공고 선택">
+            ${items.map((x, i) => `<button type="button" data-carousel-dot="${i}" role="tab" aria-label="${i + 1}번 공고: ${esc(x.p.name)}"></button>`).join("")}
+          </div>
+          <div class="sf-carousel-counter" id="reco-counter" aria-live="polite"></div>
+        </div>` : ""}
+    `;
+
+    requestAnimationFrame(() => updateRecoCarousel(false));
   }
 
   /* ---------- 카드 ---------- */
@@ -1271,7 +1391,25 @@
       answerHelp(b.dataset.help);
     }));
 
-    // 설문
+    // 포커스 스케일링 슬라이더 키보드·스와이프·리사이즈 제어
+    $("#reco-list").addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft") { e.preventDefault(); stepRecoCarousel(-1); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); stepRecoCarousel(1); }
+    });
+
+    let dragStartX = null;
+    $("#reco-list").addEventListener("pointerdown", (e) => {
+      if (e.target.closest("button, a, summary, input, select")) return;
+      dragStartX = e.clientX;
+    });
+    $("#reco-list").addEventListener("pointerup", (e) => {
+      if (dragStartX === null) return;
+      const diff = e.clientX - dragStartX;
+      dragStartX = null;
+      if (Math.abs(diff) > 40) stepRecoCarousel(diff < 0 ? 1 : -1);
+    });
+
+    window.addEventListener("resize", () => updateRecoCarousel(false), { passive: true });
 
     // 공통 클릭 위임
     document.addEventListener("click", (e) => {
@@ -1285,6 +1423,15 @@
         renderReco();
         renderExplore();
         updateLive();
+        return;
+      }
+      if ((el = hit("[data-carousel-dir]"))) {
+        stepRecoCarousel(Number(el.dataset.carouselDir));
+        return;
+      }
+      if ((el = hit("[data-carousel-dot]"))) {
+        recoCarousel.index = Number(el.dataset.carouselDot);
+        updateRecoCarousel(true);
         return;
       }
       if ((el = hit("[data-opening-id]"))) {
