@@ -848,6 +848,23 @@
   const [calendarYear, calendarMonth] = calendarInitialDay.split("-").map(Number);
   const cal = { y: calendarYear, m: calendarMonth - 1, sel: calendarInitialDay };
 
+  const calendarMotion = new Map();
+  function animateCalendar(direction) {
+    for (const animation of calendarMotion.values()) animation.cancel();
+    calendarMotion.clear();
+    if (!direction || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const targets = $("#cal-grid").children;
+    const x = direction * 18;
+    for (const target of targets) {
+      const animation = target.animate([
+        { translate: `${x}px 0`, opacity: .35 },
+        { translate: "0 0", opacity: 1 }
+      ], { duration: 240, easing: "cubic-bezier(.215,.61,.355,1)" });
+      calendarMotion.set(target, animation);
+      animation.onfinish = () => calendarMotion.delete(target);
+    }
+  }
+
   function renderCalendar() {
     const first = new Date(cal.y, cal.m, 1);
     const days = new Date(cal.y, cal.m + 1, 0).getDate();
@@ -872,7 +889,12 @@
         ${list.length ? `<i aria-hidden="true" class="dot ${hasFav ? "fav" : ""}">${list.length}</i>` : ""}
       </button>`;
     }
+    const focusedDay = document.activeElement?.dataset.day;
     $("#cal-grid").innerHTML = html;
+    if (focusedDay) {
+      Array.from($("#cal-grid").querySelectorAll("[data-day]"))
+        .find(button => button.dataset.day === focusedDay)?.focus({ preventScroll: true });
+    }
 
     const monthPrefix = `${cal.y}-${pad(cal.m + 1)}`;
     const items = P.filter((p) => p.applyEnd && p.applyEnd.startsWith(monthPrefix))
@@ -1489,11 +1511,11 @@
     // 캘린더 이동
     $("#cal-prev").addEventListener("click", () => {
       cal.m--; if (cal.m < 0) { cal.m = 11; cal.y--; }
-      cal.sel = null; renderCalendar();
+      cal.sel = null; renderCalendar(); animateCalendar(-1);
     });
     $("#cal-next").addEventListener("click", () => {
       cal.m++; if (cal.m > 11) { cal.m = 0; cal.y++; }
-      cal.sel = null; renderCalendar();
+      cal.sel = null; renderCalendar(); animateCalendar(1);
     });
 
     // 도움말 아코디언: 한 번에 한 항목만 열기
