@@ -1724,3 +1724,9 @@ html body .hero .brand-logo-icon{display:block;width:34px;height:34px;padding:0;
 html body .hero .eyebrow:has(.brand-logo-icon){display:inline-flex;align-items:center;gap:10px}
 html body .hero-console .console-top{display:block;line-height:0}
 html body .hero-console .console-logo{display:block;width:min(100%,230px);height:auto}
+
+/* 2026-12-05: 내 데이터 지우기 확인 팝업 */
+.sf-confirm-desc{margin:8px 0 0;font-size:.92rem;line-height:1.6;color:var(--muted,#536379);word-break:keep-all}
+html body .sf-confirm-actions .sf-confirm-danger{background:#c62848;border-color:#c62848;color:#fff}
+html body .sf-confirm-actions .sf-confirm-danger:hover{background:#a81f3c;border-color:#a81f3c}
+html[data-theme="dark"] body .sf-confirm-actions .sf-confirm-danger{background:#d6405f;border-color:#d6405f;color:#fff}
