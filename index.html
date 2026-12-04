@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>지원 제도 한눈에 찾기</title>
-  <link rel="stylesheet" href="styles.css?v=notice-all-views-2">
+  <link rel="stylesheet" href="styles.css?v=mine-workflow-2">
 </head>
 <body>
   <header class="hero">
@@ -148,6 +148,9 @@
           <p class="muted">저장한 제도의 진행 단계, 서류 준비 상황, 공고 변경 여부를 관리합니다.</p>
         </div>
       </div>
+      <div id="mine-priority" hidden></div>
+      <label class="mine-filter">공고 보기 <select id="mine-filter"><option value="prepare">준비할 공고</option><option value="submitted">신청한 공고</option><option value="expired">마감된 공고</option><option value="all">전체 공고</option></select></label>
+      <p id="mine-filter-empty" hidden>이 분류에 저장된 공고가 없어요.</p>
       <div id="mine-list" class="tracks"></div>
       <div id="compare" class="compare-box" hidden></div>
       <div class="sf-compare-action"><button type="button" class="btn primary" id="sf-compare-open" aria-haspopup="dialog">지원사업 비교</button><p id="sf-compare-hint" aria-live="polite">저장한 공고에서 2~3개를 선택해 주세요.</p></div>
@@ -241,7 +244,7 @@
   </dialog>
   <script src="js/engine.js"></script>
   <script src="data/programs.js"></script>
-  <script src="app.js?v=notice-all-views-2"></script>
+  <script src="app.js?v=mine-workflow-2"></script>
 
 <script>
 (() => {
@@ -335,14 +338,22 @@
  new MutationObserver(sync).observe(source,{childList:true,subtree:true});sync();
  trigger.addEventListener('click',()=>{
    const labels=names();if(labels.length<2)return;
-   out.replaceChildren();
-   for(const row of source.querySelectorAll('tbody tr')){
-     const group=document.createElement('section');group.className='sf-compare-row';
-     const heading=document.createElement('h3');heading.textContent=row.cells[0].textContent;group.append(heading);
-     const list=document.createElement('dl');list.style.setProperty('--cols',labels.length);
-     labels.forEach((name,i)=>{const cell=document.createElement('div'), dt=document.createElement('dt'), dd=document.createElement('dd');dt.textContent=name;dd.textContent=row.cells[i+1]?.textContent||'—';cell.append(dt,dd);list.append(cell);});
-     group.append(list);out.append(group);
+   const table=source.querySelector('table.compare').cloneNode(true);
+   table.className='sf-compare-matrix';
+   table.setAttribute('aria-labelledby','sf-compare-title');
+   for(const cell of table.tHead.rows[0].cells) cell.scope='col';
+   table.tHead.rows[0].cells[0].textContent='비교 항목';
+   const body=table.tBodies[0];
+   const priority=['지원 금액','신청 기간','필요 서류','접수처','구분','자주 탈락하는 이유'];
+   const rows=[...body.rows];
+   for(const label of priority){
+     const row=rows.find(r=>r.cells[0].textContent.trim()===label);
+     if(!row)continue;
+     row.cells[0].scope='row';
+     if(label==='지원 금액'||label==='신청 기간')row.classList.add('sf-compare-key');
+     body.append(row);
    }
+   out.replaceChildren(table);
    modal.showModal();out.scrollTop=0;
  });
  document.getElementById('sf-compare-close').addEventListener('click',()=>modal.close());
