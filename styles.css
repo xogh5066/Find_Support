@@ -1325,3 +1325,48 @@ body[data-sf-view="explore"] .sf-calendar-rail {position:static;width:calc(100% 
   top: max(12px, env(safe-area-inset-top));
   bottom: auto;
 }
+
+/* Comparison: one persistent column heading per program. */
+#sf-compare-body {overflow:auto; min-height:0;}
+.sf-compare-matrix {width:100%; table-layout:fixed; border-collapse:separate; border-spacing:0; font-size:.9rem; line-height:1.5;}
+.sf-compare-matrix :is(th,td) {padding:11px clamp(5px,1.4vw,14px); text-align:left; vertical-align:top; overflow-wrap:anywhere; border-bottom:1px solid var(--border);}
+.sf-compare-matrix thead th {position:sticky; top:0; background:#eaf1ff; color:#17366a; z-index:1;}
+.sf-compare-matrix tr > :first-child {width:clamp(64px,20%,150px);}
+.sf-compare-matrix tbody th {background:#f4f6fa; color:#34465e;}
+.sf-compare-matrix tbody tr:nth-child(even) td {background:#f8faff;}
+.sf-compare-matrix .sf-compare-key td {font-weight:700; color:#17366a;}
+@media(max-width:520px){#sf-compare-body{padding-inline:8px}.sf-compare-matrix{font-size:.77rem}}
+
+/* Saved programs: one portrait-style card per row. */
+#mine-list.tracks {grid-template-columns:minmax(0,1fr); justify-items:center;}
+#mine-list > .track {box-sizing:border-box; width:min(100%,348px); min-width:0; padding:18px;}
+#mine-list > .track .track-head {flex-direction:column; align-items:stretch;}
+#mine-list > .track .track-actions {flex-wrap:wrap;}
+#mine-list > .track .stage-row {flex-wrap:wrap;}
+#mine-list > .track :is(h3, .doc, .org) {overflow-wrap:anywhere;}
+#mine-list > .empty {width:100%;}
+
+/* Saved programs: wide centered panel, three portrait cards across on desktop. */
+body[data-sf-view="mine"] main.sf-workspace {width:100%;max-width:none;padding-inline:0;}
+body[data-sf-view="mine"] main.sf-workspace > .container {display:block;box-sizing:border-box;width:100%;max-width:none;margin-inline:auto;padding-inline:0;}
+body[data-sf-view="mine"] #mine {box-sizing:border-box;width:calc(100% - 32px);max-width:1880px;margin-inline:auto;}
+#mine-list.tracks {grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;justify-items:stretch;}
+#mine-list > .track {width:100%;}
+#mine-list > .empty {grid-column:1/-1;}
+@media(max-width:850px){#mine-list.tracks{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:560px){#mine-list.tracks{grid-template-columns:minmax(0,1fr);}}
+
+#mine-priority:not([hidden]),.mine-prep {background:#edf4ff;border-radius:12px;padding:12px;margin-bottom:12px;line-height:1.55;}
+.mine-prep summary{cursor:pointer;font-weight:700;}
+.mine-prep ol{padding-inline-start:1.4em;}
+#mine-list .track{scroll-margin-top:85px;}
+#mine-list .deadline-note{font-weight:700;}
+
+body[data-sf-view="mine"]:not([data-sf-view="home"]) main.sf-workspace{max-width:none;}
+#mine-list > .track[hidden]{display:none;}
+.mine-filter{display:flex;align-items:center;gap:10px;margin-block:12px;}
+.mine-filter select{max-width:100%;padding:6px;}
+.mine-doc-count{margin:0;font-weight:650;}
+.mine-docs summary{cursor:pointer;font-weight:700;}
+.mine-docs .mine-prep{margin-block:10px;}
+#mine-list .track-actions{border-top:1px solid var(--border);padding-top:10px;}
