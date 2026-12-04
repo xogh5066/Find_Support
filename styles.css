@@ -1533,3 +1533,81 @@ html[data-theme="dark"] #mine-list .track-status{background:#1f2228}
 /* 다크 모드에서도 시작 패널 상단선이 너무 밝지 않게 */
 html[data-theme="dark"] :is(#diagnose,#ai){border-top-color:#5b8fe6}
 html[data-theme="dark"] body #mine-priority:not([hidden]){background:var(--g-accent-soft);color:var(--text)}
+
+/* =====================================================================
+   AI 맞춤 상담 결과 창 (2026-12-05)
+   전경: 먼저 할 일 / 유사: 검토 상태 색·아이콘 / 공동 영역: 마감·서류 묶음, 조건 태그, AI 조언 말풍선
+   ===================================================================== */
+#sf-ai-dialog{
+  --r-bg:#f3f6fb; --r-card:#ffffff; --r-line:#dfe6f0; --r-soft:#f4f7fb; --r-ink:#17263b; --r-muted:#5b6b80;
+  --r-next:#e9f1ff; --r-next-line:#c9dafc; --r-next-ink:#123f8f;
+  --r-ok:#e3f5ec; --r-ok-ink:#0b6b45; --r-hold:#fff1dc; --r-hold-ink:#8a4b07; --r-none:#eef1f5; --r-none-ink:#4b5563;
+  --r-tip:#f6f3ff; --r-tip-line:#ddd3fb; --r-tip-ink:#3f2f86;
+}
+html[data-theme="dark"] body #sf-ai-dialog{
+  --r-bg:#16181c; --r-card:#21242b; --r-line:#3a404b; --r-soft:#2a2e36; --r-ink:#eef1f6; --r-muted:#b3bccb;
+  --r-next:#1c2a42; --r-next-line:#34507f; --r-next-ink:#d3e3ff;
+  --r-ok:#173d2e; --r-ok-ink:#a3ebc9; --r-hold:#45331a; --r-hold-ink:#ffd59a; --r-none:#2c3038; --r-none-ink:#c3c9d3;
+  --r-tip:#26233a; --r-tip-line:#4a4370; --r-tip-ink:#e4ddff;
+  background:var(--r-bg); color:var(--r-ink); border-color:var(--r-line);
+}
+html body #sf-ai-dialog{background:var(--r-bg);color:var(--r-ink);border-color:var(--r-line)}
+#sf-ai-title:focus{outline:none}
+#sf-ai-title:focus-visible{outline:2px solid var(--primary);outline-offset:3px;border-radius:6px}
+
+/* 상단 요약 */
+#sf-ai-body .sfr-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:4px}
+#sf-ai-body .sfr-mode{padding:3px 10px;border-radius:999px;background:var(--primary);color:#fff;font-size:.8rem;font-weight:700}
+html[data-theme="dark"] #sf-ai-body .sfr-mode{color:#0f1830}
+#sf-ai-body .sfr-model{font-size:.86rem;color:var(--r-muted);font-weight:600}
+#sf-ai-body .sfr-summary{margin:6px 0 12px;color:var(--r-ink)}
+#sf-ai-body .sfr-stats{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:0 0 16px}
+#sf-ai-body .sfr-stats li{display:flex;align-items:baseline;gap:6px;padding:8px 14px;border-radius:12px;background:var(--r-card);border:1px solid var(--r-line);font-size:.85rem;color:var(--r-muted)}
+#sf-ai-body .sfr-stats b{font-size:1.2rem;color:var(--r-ink);font-variant-numeric:tabular-nums}
+#sf-ai-body .sfr-stats .is-ok b{color:var(--r-ok-ink)} #sf-ai-body .sfr-stats .is-hold b{color:var(--r-hold-ink)} #sf-ai-body .sfr-stats .is-none b{color:var(--r-none-ink)}
+#sf-ai-body .sfr-section{font-size:1rem;margin:0 0 10px}
+
+/* 카드 */
+html body #sf-ai-dialog .sf-ai-cards{gap:14px;margin:0}
+html body #sf-ai-dialog .sf-ai-cards > li.sfr-card{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:16px;background:var(--r-card);border:1px solid var(--r-line);border-top:4px solid var(--r-line);color:var(--r-ink)}
+html body #sf-ai-dialog .sf-ai-cards > li.sfr-card.is-ok{border-top-color:var(--r-ok-ink)}
+html body #sf-ai-dialog .sf-ai-cards > li.sfr-card.is-hold{border-top-color:var(--r-hold-ink)}
+#sf-ai-body .sfr-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#sf-ai-body .sfr-rank{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--r-ink);color:var(--r-card);font-size:.82rem;font-weight:800}
+#sf-ai-body .sfr-src,#sf-ai-body .sfr-phase{padding:2px 9px;border-radius:999px;font-size:.76rem;font-weight:700;background:var(--r-soft);color:var(--r-muted);border:1px solid var(--r-line)}
+#sf-ai-body .sfr-title{margin:0;font-size:1.06rem;line-height:1.4;overflow-wrap:anywhere}
+#sf-ai-body .sfr-icon{width:18px;height:18px;flex:none}
+#sf-ai-body .sfr-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#sf-ai-body .sfr-review{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;margin:0;padding:5px 11px;border-radius:999px;font-size:.84rem;font-weight:700}
+#sf-ai-body .sfr-review.is-ok{background:var(--r-ok);color:var(--r-ok-ink)}
+#sf-ai-body .sfr-review.is-hold{background:var(--r-hold);color:var(--r-hold-ink)}
+#sf-ai-body .sfr-review.is-none{background:var(--r-none);color:var(--r-none-ink)}
+#sf-ai-body .sfr-next{display:flex;gap:10px;align-items:flex-start;padding:11px 12px;border-radius:12px;background:var(--r-next);border:1px solid var(--r-next-line);color:var(--r-next-ink)}
+#sf-ai-body .sfr-next .sfr-icon{margin-top:2px}
+#sf-ai-body .sfr-next strong{display:block;font-size:.95rem;line-height:1.45}
+#sf-ai-body .sfr-label{display:inline-flex;align-items:center;gap:5px;font-size:.76rem;font-weight:800;letter-spacing:.01em;color:inherit;opacity:.85}
+#sf-ai-body .sfr-facts{display:grid;gap:0;margin:0;border:1px solid var(--r-line);border-radius:12px;overflow:hidden}
+#sf-ai-body .sfr-facts > div{display:grid;grid-template-columns:6.4em minmax(0,1fr);gap:8px;padding:9px 12px;background:var(--r-soft)}
+#sf-ai-body .sfr-facts > div + div{border-top:1px solid var(--r-line)}
+#sf-ai-body .sfr-facts dt{display:flex;align-items:center;gap:5px;font-size:.82rem;font-weight:700;color:var(--r-muted)}
+#sf-ai-body .sfr-facts dd{margin:0;font-size:.88rem;line-height:1.5;overflow-wrap:anywhere}
+#sf-ai-body .sfr-docs{margin:0;padding-inline-start:1.1em;display:grid;gap:3px}
+#sf-ai-body .sfr-more summary{cursor:pointer;margin-top:4px;font-size:.8rem;font-weight:700;color:var(--primary)}
+#sf-ai-body .sfr-pending{display:grid;gap:6px;color:var(--r-muted)}
+#sf-ai-body .sfr-tags{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0;padding:0}
+#sf-ai-body .sfr-tags li{padding:3px 10px;border-radius:999px;font-size:.8rem;font-weight:600;background:var(--r-hold);color:var(--r-hold-ink)}
+#sf-ai-body .sfr-tip{position:relative;padding:11px 12px;border-radius:12px;background:var(--r-tip);border:1px solid var(--r-tip-line);color:var(--r-tip-ink)}
+#sf-ai-body .sfr-tip p{margin:4px 0 6px;font-size:.9rem;line-height:1.55;color:var(--r-ink)}
+#sf-ai-body .sfr-tip small{font-size:.74rem;color:var(--r-muted)}
+#sf-ai-body .sf-ai-card-footer{margin-top:auto;padding-top:2px}
+#sf-ai-body .sfr-note,#sf-ai-body .sfr-disclaimer{font-size:.82rem;color:var(--r-muted)}
+#sf-ai-body .sfr-disclaimer{margin-top:14px}
+#sf-ai-body .sfr-facts dt{align-self:start;padding-top:1px}
+#sf-ai-body .sfr-facts > div:has(.sfr-docs){grid-template-columns:1fr;gap:5px}
+
+/* 2026-12-05 피드백: 다크 모드 상단 메뉴 hover · 캘린더 건수 배지 */
+html[data-theme="dark"] body .tabbar a:hover{background:#26344d;color:#e6eeff}
+html[data-theme="dark"] body .tabbar a[aria-current="page"]:hover{color:#e6eeff}
+html[data-theme="dark"] body #calendar .day .dot{background:#f2b544;color:#1f1400;font-weight:800;font-size:10.5px}
+html[data-theme="dark"] body #calendar .day .dot.fav{background:#7fb0ff;color:#0b1a33}
+html[data-theme="dark"] body #calendar .day.sel .dot{background:#fff;color:#1748a0}
