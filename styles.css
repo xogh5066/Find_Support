@@ -572,25 +572,35 @@ table.compare tbody th { background: var(--surface-2); width: 130px; }
 .counts strong { color: var(--primary); }
 
 /* ---------- Toast & footer ---------- */
+/* Bottom-right action feedback */
 .toast {
   position: fixed;
-  left: 50%;
-  bottom: 24px;
-  transform: translate(-50%, 140px);
-  opacity: 0;
-  background: var(--text);
-  color: var(--bg);
-  padding: 12px 20px;
-  border-radius: 12px;
-  font-weight: 600;
-  font-size: 0.92rem;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
-  transition: transform .35s var(--ease), opacity .35s;
-  z-index: 50;
-  max-width: calc(100vw - 32px);
-  text-align: center;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 1500;
+  width: min(390px, calc(100vw - 32px));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 12px 17px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .22);
+  overflow: hidden;
+  animation: sf-toast-in .23s var(--ease) both;
 }
-.toast.show { transform: translate(-50%, 0); opacity: 1; }
+.toast[hidden] { display: none; }
+.toast > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.toast strong { display: block; font-size: .9rem; }
+.toast small { color: var(--muted); }
+.toast button { cursor: pointer; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; white-space: nowrap; }
+.toast-progress { position: absolute; bottom: 0; left: 0; width: 100%; height: 3px; background: var(--primary-2); transform-origin: left; animation: sf-toast-time 6s linear both; }
+.toast:hover .toast-progress, .toast:focus-within .toast-progress { animation-play-state: paused; }
+@keyframes sf-toast-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes sf-toast-time { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .toast, .toast-progress { animation: none; } }
 
 .footer { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 0 0 32px; }
 
@@ -1180,4 +1190,63 @@ body:has(.sf-confirm-dialog[open]) {
   .sf-confirm-dialog.is-closing::backdrop {
     animation: none !important;
   }
+}
+
+/* 질문형 도움말 아코디언 */
+.help-q { display: block; }
+.help-item + .help-item { border-top: 1px solid var(--border); }
+.help-item h3 { margin: 0; }
+.help-trigger { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; background: transparent; color: var(--text); border: 0; border-radius: 8px; text-align: left; font: inherit; font-size: .95rem; cursor: pointer; padding: 14px 12px; }
+.help-trigger:hover { background: var(--surface-2); }
+.help-trigger:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.help-trigger[aria-expanded="true"] { color: var(--text); background: var(--surface-2); }
+.help-chevron { width: 9px; height: 9px; margin-right: 3px; border: solid currentColor; border-width: 0 2px 2px 0; flex: none; transform: rotate(45deg); transition: transform .35s var(--ease); }
+.help-trigger[aria-expanded="true"] .help-chevron { transform: rotate(225deg); }
+.help-panel { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .35s var(--ease), opacity .25s ease; }
+.help-panel.is-open { grid-template-rows: 1fr; opacity: 1; }
+.help-panel-inner { min-height: 0; overflow: hidden; }
+.help-panel .help-answer { margin: 8px 0 12px; min-height: 0; animation: none; }
+@media (prefers-reduced-motion: reduce) { .help-panel, .help-chevron { transition: none; } }
+
+/* 화면 전환: 기존 DOM과 브라우저 저장 상태는 유지 */
+body:not([data-sf-view="explore"]) [data-subview="explore"],
+body:not([data-sf-view="mine"]) [data-subview="mine"],
+body:not([data-sf-view="help"]) [data-subview="help"] { display:none !important; }
+body[data-sf-view]:not([data-sf-view="home"]) :is(.hero,.sf-calendar-rail,[data-home-section]) { display:none !important; }
+body[data-sf-view]:not([data-sf-view="home"]):not([data-sf-view="explore"]) .sf-workspace { display:block; max-width:1160px; margin:24px auto 0; }
+body[data-sf-view]:not([data-sf-view="home"]) .sf-workspace > .container { padding-inline:16px; }
+[data-subview] { grid-column:1/-1; }
+.tabbar a[aria-current="page"] { color:var(--primary); border-bottom-color:var(--primary); font-weight:700; }
+
+/* 홈과 서브 화면 사이 바로가기 */
+.sf-shortcuts{grid-column:1/-1}
+.sf-shortcut-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}
+.sf-shortcut-grid a{display:grid;gap:6px;padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);color:var(--text);text-decoration:none}
+.sf-shortcut-grid a:hover,.sf-shortcut-grid a:focus-visible{border-color:var(--primary)}
+.sf-shortcut-grid span{color:var(--muted);font-size:.88rem}
+.sf-more-support{margin-top:12px}
+body[data-sf-view="explore"] #explore,body[data-sf-view="mine"] #mine,body[data-sf-view="help"] #help{animation:sf-view-enter .18s ease-out both}
+@keyframes sf-view-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){body[data-sf-view] :is(#explore,#mine,#help)[data-subview]{animation:none!important}}
+
+
+/* Independent centering for the panel and its card grid. */
+body[data-sf-view="explore"] main.sf-workspace,
+body[data-sf-view="explore"] main.sf-workspace > .container {
+  display:block; box-sizing:border-box; width:100%; max-width:none; min-width:0;
+  margin-left:auto; margin-right:auto; padding-inline:0;
+}
+body[data-sf-view="explore"] #explore {
+  box-sizing:border-box; width:calc(100% - 32px); max-width:1880px; min-width:0;
+  margin-left:auto; margin-right:auto; padding-inline:clamp(12px,1.5vw,24px);
+}
+#ex-list > .empty { grid-column:1/-1; }
+@media (min-width:1024px) {
+  body[data-sf-view="explore"] #ex-list {
+    box-sizing:border-box; width:min(100%, 1448px); min-width:0;
+    margin-left:auto; margin-right:auto;
+    grid-template-columns:repeat(4, 348px); grid-auto-rows:minmax(405px,auto);
+    gap:16px; padding:4px 4px 12px; overflow-x:auto; justify-content:start;
+  }
+  body[data-sf-view="explore"] #ex-list > .card { min-width:0; width:100%; }
 }
