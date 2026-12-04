@@ -783,7 +783,7 @@
     const next = ids.map(findProgram).filter(p => mineCategory(p, f[p.id]) === "prepare" && unchecked(p).length)
       .sort((a,b) => (a.applyEnd || "9999").localeCompare(b.applyEnd || "9999"))[0];
     priority.hidden = !next;
-    priority.innerHTML = next ? `<strong>다음 할 일</strong> · ${esc(next.name)}<br>${next.applyEnd ? `${esc(next.applyEnd)} 마감` : "상시 모집"} · ${esc(unchecked(next)[0].name)} 미확인 (남은 서류 ${unchecked(next).length}개) · <button type="button" class="btn small" data-mine-focus="${esc(next.id)}">공고로 이동</button>` : "";
+    priority.innerHTML = next ? `<div class="mp-copy"><span class="mp-label">다음 할 일</span><strong class="mp-title">${esc(unchecked(next)[0].name)} 확인하기</strong><span class="mp-program">${esc(next.name)}</span></div><ul class="mp-meta" aria-label="다음 할 일 요약"><li>${next.applyEnd ? `${esc(next.applyEnd)} 마감` : "상시 모집"}</li><li>남은 서류 ${unchecked(next).length}개</li></ul><button type="button" class="btn small primary" data-mine-focus="${esc(next.id)}">공고로 이동</button>` : "";
     if (!ids.length) {
       list.innerHTML = emptyHTML(
         "아직 저장한 지원이 없어요",
@@ -812,6 +812,7 @@
           </div>
           ${changed ? `<div class="change-note">🔄 공고 정보가 ${esc(p.updatedAt)}에 바뀌었어요. 조건을 다시 확인하세요.
             <button type="button" class="btn small" data-ack="${esc(id)}">확인함</button></div>` : ""}
+          <div class="track-status">
           <div class="deadline-note">${p.applyEnd ? `마감 ${esc(p.applyEnd)}` : "상시 모집"}</div>
 
           <label class="stage-row">진행 단계
@@ -822,6 +823,7 @@
           </label>
           <div class="progress"><div class="bar" style="width:${pct}%"></div><span>서류 준비 ${pct}%</span></div>
           <p class="mine-doc-count">서류 ${done}/${p.docs.length} 완료${p.docs.length ? ` · ${p.docs.length-done}개 남음` : ' · 등록된 서류 안내 없음'}</p>
+          </div>
           <details class="mine-docs" ${openDocs.has(id) ? "open" : ""}><summary>서류 준비 계속하기</summary>
           <details class="mine-prep"><summary>신청 준비 도와줘</summary>
             ${p.applyEnd && p.applyEnd < today() ? '<p>마감일이 지났어요. 공고에서 추가 모집 여부를 확인하세요.</p>' : p.docs.length === 0 ? '<p>등록된 공고 정보에 제출서류 안내가 없어요. 공고 원문을 확인하세요.</p>' : p.docs.some((_, k) => !checked[k]) ? `<ol>${p.docs.filter((_, k) => !checked[k]).slice(0,3).map(d => `<li>${esc(d.name)} 확인${d.how ? ` — ${esc(d.how)}` : " · 발급·제출 방법은 등록 정보에서 확인되지 않아요."}</li>`).join("")}</ol>` : '<p>등록된 서류는 모두 체크했어요. 제출 전에 공고 원문과 대조하세요.</p>'}
@@ -1691,7 +1693,7 @@
       target?.focus({preventScroll:true});
     }
     if (restore && positions.has(entry())) top(positions.get(entry()));
-    else if (view === 'home' && (hash === 'diagnose' || hash === 'calendar')) {
+    else if (view === 'home' && (hash === 'diagnose' || hash === 'ai' || hash === 'calendar')) {
       document.getElementById(hash)?.scrollIntoView({block:'start',behavior:'instant'});
     } else top(0);
     previous = view;
