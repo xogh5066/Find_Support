@@ -1611,3 +1611,15 @@ html[data-theme="dark"] body .tabbar a[aria-current="page"]:hover{color:#e6eeff}
 html[data-theme="dark"] body #calendar .day .dot{background:#f2b544;color:#1f1400;font-weight:800;font-size:10.5px}
 html[data-theme="dark"] body #calendar .day .dot.fav{background:#7fb0ff;color:#0b1a33}
 html[data-theme="dark"] body #calendar .day.sel .dot{background:#fff;color:#1748a0}
+
+/* 2026-12-05 피드백: 공고 알림 버튼과 팝업 사이 간격 */
+html body .sf-notice-popup{bottom:calc(100% + 12px)}
+
+/* 2026-12-05 피드백: AI 공고 종류 버튼 간격 · 선택칸 화살표 여백 · 비교표 항목명 가운데 정렬 */
+html body #ai [role="group"]:has(> [data-ai-mode]){display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+html body #ai-mode-note{flex-basis:100%;margin:6px 0 14px}
+html body select:not([multiple]){-webkit-appearance:none;appearance:none;padding-right:44px!important;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23526177' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")!important;
+  background-repeat:no-repeat!important;background-position:right 16px center!important;background-size:14px!important}
+html[data-theme="dark"] body select:not([multiple]){background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23c9d2e0' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")!important}
+html body .sf-compare-matrix :is(thead th:first-child, tbody th){text-align:center;vertical-align:middle}
