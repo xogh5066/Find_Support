@@ -1421,3 +1421,115 @@ html[data-theme="dark"] #ai .ai-guide a {color:#a9c8ff;text-decoration:underline
 html[data-theme="dark"] body #ai #memo-input {background:#23262c;color:#f1f3f6;border:1px solid #616b7b;}
 html[data-theme="dark"] body #ai #memo-input:focus {border-color:var(--primary);}
 html[data-theme="dark"] body #ai #memo-input.over {border-color:var(--bad);}
+
+/* =====================================================================
+   Gestalt layer (2026-12-04)
+   근접(proximity) · 유사(similarity) · 공동 영역(common region) · 전경/배경(figure-ground)
+   기존 규칙은 그대로 두고 이 블록만 덧씌웁니다. 되돌리려면 이 블록을 지우세요.
+   유지: 탐색 카드 크기·4열 배치·카드 내부, 내 지원 3열, 다크 스위치(좌상단), 공고 알림(우하단)
+   ===================================================================== */
+:root{
+  --g-gap-in:8px;          /* 같은 묶음 안 */
+  --g-gap-group:16px;      /* 묶음과 묶음 사이 */
+  --g-region:#f3f6fb;      /* 공동 영역 배경 */
+  --g-region-border:#e1e8f2;
+  --g-accent-soft:#e9f1ff;
+  --g-accent-ink:#1748a0;
+}
+:root[data-theme="dark"]{
+  --g-region:#20242b;
+  --g-region-border:#3a414d;
+  --g-accent-soft:#1c2a42;
+  --g-accent-ink:#d3e3ff;
+  --sf-dark-button:#363d49;          /* 버튼: 패널(#1a1c20)·안내 박스보다 밝게 */
+  --sf-dark-field:#131519;           /* 입력칸: 패널보다 한 단계 어둡게(오목) */
+  --sf-dark-control-border:#5b6474;
+}
+
+/* ---------- 공통: 패널 머리 리듬 (제목·설명은 가깝게, 본문과는 떨어뜨림) ---------- */
+.panel-head{margin-bottom:20px}
+.panel-head h2 + .muted,.panel-head h2 + p{margin-top:4px}
+
+/* ---------- 홈: 시작점 두 개를 한 묶음으로 ---------- */
+.hero .sf-start{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:26px}
+.hero .sf-start .btn.big{margin-top:0}
+html body .hero .sf-start a.sf-start-ai{
+  min-height:50px;padding:14px 22px;border-radius:14px;font-size:1.02rem;font-weight:700;
+  background:transparent!important;color:#fff!important;border:1px solid #ffffff6b!important;box-shadow:none;
+  animation:rise .6s .28s var(--ease) both;
+}
+html body .hero .sf-start a.sf-start-ai:hover{background:#ffffff17!important;border-color:#fff!important;transform:none}
+.hero .sf-start-hint{display:flex;flex-wrap:wrap;gap:4px 18px;margin:12px 0 0;font-size:.84rem;color:#d9d2ec}
+.hero .sf-start-hint span::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#b9a6ff;margin-right:7px;vertical-align:middle}
+.hero .sf-start-hint span + span::before{background:#fff}
+.hero .sf-start + .sf-start-hint + .notice{margin-top:10px}
+
+/* 시작 패널(진단·AI)이 먼저, 바로가기는 그 아래 보조 영역으로 */
+body[data-sf-view="home"] .container > #diagnose{order:1}
+body[data-sf-view="home"] .container > #ai{order:1}
+body[data-sf-view="home"] .container > #reco-wrap{order:2}
+body[data-sf-view="home"] .container > .sf-shortcuts{order:3}
+/* 같은 역할 = 같은 모양: 두 시작 패널의 상단 강조선을 통일 */
+#diagnose,#ai{border-top:3px solid var(--primary)}
+/* 바로가기: 배경 쪽으로 물러나는 가벼운 영역 */
+.sf-shortcuts.panel{background:transparent;border:1px dashed var(--g-region-border);box-shadow:none;padding:14px}
+.sf-shortcut-grid{gap:10px}
+.sf-shortcut-grid a{background:var(--surface);padding:12px 14px;gap:2px}
+[data-theme="dark"] .sf-shortcut-grid a{background:var(--surface)}
+
+/* AI 상담: 안내 → 입력 → 실행 이 한 흐름으로 읽히도록 */
+#ai .ai-guide{border-radius:12px;border:1px solid var(--g-region-border);border-inline-start:3px solid var(--primary);background:var(--g-region)}
+#ai .memo-box{margin-top:var(--g-gap-group)}
+
+/* ---------- 지원사업 탐색: 검색·필터를 하나의 공동 영역으로 (카드는 손대지 않음) ---------- */
+#explore .filters{padding:10px;border-radius:16px;background:var(--g-region);border:1px solid var(--g-region-border)}
+#explore .filters :is(input[type="search"],select){background:var(--surface);border-color:var(--g-region-border)}
+#explore .filters .check{padding:0 8px}
+#explore #ex-count{margin:18px 0 6px;font-weight:700;color:var(--text)}
+#explore #ex-count + p{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 0 14px;font-size:.88rem;color:var(--muted)}
+
+/* ---------- 내 지원 관리: 다음 할 일 → 상태 → 비교·삭제 ---------- */
+/* 1) 다음 할 일: 화면에서 가장 먼저 보이는 전경 */
+html body #mine-priority:not([hidden]){
+  display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px 18px;
+  padding:16px 18px;margin-bottom:var(--g-gap-group);border-radius:16px;
+  background:var(--g-accent-soft);border:1px solid color-mix(in srgb,var(--primary) 28%,transparent);border-inline-start:4px solid var(--primary);color:var(--text)
+}
+#mine-priority .mp-copy{display:grid;gap:2px;min-width:0}
+#mine-priority .mp-label{font-size:.78rem;font-weight:800;letter-spacing:.02em;color:var(--g-accent-ink)}
+#mine-priority .mp-title{font-size:1.12rem;line-height:1.35;overflow-wrap:anywhere}
+#mine-priority .mp-program{font-size:.88rem;color:var(--muted);overflow-wrap:anywhere}
+#mine-priority .mp-meta{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+#mine-priority .mp-meta li{padding:4px 10px;border-radius:999px;background:var(--surface);border:1px solid var(--g-region-border);font-size:.84rem;font-weight:700;white-space:nowrap}
+#mine-priority .btn{min-height:38px;padding-inline:16px}
+@media(max-width:720px){html body #mine-priority:not([hidden]){grid-template-columns:minmax(0,1fr)}#mine-priority .btn{justify-self:start}}
+
+/* 필터 줄: 라벨과 선택칸을 한 덩어리로 (라벨 줄바꿈 깨짐 수정) */
+.mine-filter{white-space:nowrap;font-weight:650;font-size:.92rem;margin-block:0 var(--g-gap-group)}
+.mine-filter select{width:auto;min-width:min(100%,200px);padding:8px 12px}
+
+/* 2) 카드 안: 마감일·진행 단계·남은 서류를 한 영역으로 */
+#mine-list > .track{gap:12px}
+#mine-list .track-status{display:grid;gap:10px;padding:12px;border-radius:12px;background:var(--surface);border:1px solid var(--g-region-border)}
+#mine-list .track-status .deadline-note{justify-self:start;padding:4px 10px;border-radius:999px;background:var(--g-accent-soft);color:var(--g-accent-ink);font-size:.84rem}
+#mine-list .track-status .stage-row{justify-content:space-between}
+#mine-list .track-status .stage-row select{min-width:0;flex:1 1 140px;max-width:200px}
+#mine-list .track-status .progress{height:22px}
+#mine-list .track-status .mine-doc-count{font-size:.9rem}
+#mine-list .mine-docs > summary{padding:6px 0}
+/* 3) 비교·삭제: 가장 아래, 가장 약하게 */
+#mine-list .track-actions{margin-top:auto;justify-content:space-between;color:var(--muted)}
+#mine-list .track-actions .cmp{font-weight:600}
+
+/* ---------- 다크 모드: 안내 박스 · 버튼 · 입력칸을 서로 다른 면으로 ---------- */
+html[data-theme="dark"] #ai .ai-guide{background:#1c2433;border-color:#34425a;border-inline-start-color:var(--primary);color:#e6ebf3}
+html[data-theme="dark"] body #ai #memo-input{background:var(--sf-dark-field);border-color:#5b6474}
+html[data-theme="dark"] #explore .filters{background:var(--g-region)}
+html[data-theme="dark"] body #explore .filters :is(input[type="search"],select){background:var(--sf-dark-field);border-color:var(--sf-dark-control-border)}
+/* 선택된 버튼(.on)이 다크 모드에서 사라지던 문제: 선택 상태를 다시 구분 */
+html[data-theme="dark"] body .btn.on:not(.primary):not(.sf-icon-action){background:#2a4675!important;border-color:#7ea6f0!important;color:#fff!important}
+html[data-theme="dark"] #mine-priority .mp-meta li{background:#252a33}
+html[data-theme="dark"] #mine-list .track-status{background:#1f2228}
+/* 다크 모드에서도 시작 패널 상단선이 너무 밝지 않게 */
+html[data-theme="dark"] :is(#diagnose,#ai){border-top-color:#5b8fe6}
+html[data-theme="dark"] body #mine-priority:not([hidden]){background:var(--g-accent-soft);color:var(--text)}
