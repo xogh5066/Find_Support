@@ -1293,3 +1293,17 @@ body[data-sf-view="explore"] .sf-calendar-rail {position:static;width:calc(100% 
 #calendar .panel-head, #calendar .panel-head .step { animation:none; }
 
 #calendar .cal-grid { overflow:clip; }
+
+/* Keep calendar action icons and labels inside their buttons. */
+#calendar .cal-item-actions > .sf-icon-action.btn {
+  gap: 3px;
+  padding-inline: 4px;
+  white-space: normal;
+  word-break: keep-all;
+}
+#calendar .cal-item-actions .sf-action-icon {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  overflow: hidden;
+}
