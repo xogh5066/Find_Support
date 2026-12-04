@@ -1718,3 +1718,9 @@ html[data-theme="dark"] body #help .help-pill.is-hold{background:#2c3038;color:#
 html[data-theme="dark"] body #help .help-clear{background:#3a1f26!important;border-color:#6b3442!important;color:#ffb3c0!important}
 html[data-theme="dark"] body #help .help-trigger{background:transparent}
 html[data-theme="dark"] body #help .help-trigger:hover,html[data-theme="dark"] body #help .help-trigger[aria-expanded="true"]{background:#2a2e36}
+
+/* 2026-12-05: 로고 적용 (히어로 아이콘 · 소개 카드 가로 로고) */
+html body .hero .brand-logo-icon{display:block;width:34px;height:34px;padding:0;background:none;border-radius:0;flex:none}
+html body .hero .eyebrow:has(.brand-logo-icon){display:inline-flex;align-items:center;gap:10px}
+html body .hero-console .console-top{display:block;line-height:0}
+html body .hero-console .console-logo{display:block;width:min(100%,230px);height:auto}
