@@ -27,22 +27,31 @@
     </div>
   </header>
 
-  <nav class="tabbar" aria-label="섹션 이동">
+  <nav class="tabbar" aria-label="주 메뉴">
     <div class="tabbar-inner">
+      <a href="#home" data-view-link="home">홈</a>
       <a href="#diagnose">맞춤 진단</a>
-      <a href="#explore">전체 탐색</a>
+      <a href="#view-explore" data-view-link="explore">지원사업 탐색</a>
       <a href="#calendar">마감 일정</a>
-      <a href="#mine">내 지원</a>
-      <a href="#help">도움말</a>
+      <a href="#view-mine" data-view-link="mine">내 지원</a>
+      <a href="#view-help" data-view-link="help">도움말</a>
     </div>
   </nav>
 
   <main class="sf-workspace">
   <div class="container">
-    <section id="alert-area" class="alerts" hidden></section>
+    <section class="panel sf-shortcuts" data-home-section aria-labelledby="sf-shortcuts-title">
+      <h2 id="sf-shortcuts-title">무엇을 하고 싶으세요?</h2>
+      <div class="sf-shortcut-grid">
+        <a href="#view-explore"><strong>지원사업 탐색 →</strong><span>지원 분야별로 공고 찾아보기</span></a>
+        <a href="#view-mine"><strong>내 지원 →</strong><span>저장한 공고와 준비 상황 확인하기</span></a>
+        <a href="#view-help"><strong>도움말 →</strong><span>자주 묻는 질문 확인하기</span></a>
+      </div>
+    </section>
+    <section id="alert-area" data-home-section class="alerts" hidden></section>
 
     <!-- 1. 맞춤 진단 -->
-    <section id="diagnose" class="panel">
+    <section id="diagnose" data-home-section class="panel">
       <div class="panel-head">
         <span class="step">01</span>
         <div>
@@ -68,7 +77,7 @@
     </section>
 
     <!-- 1-2. AI 맞춤 상담 -->
-    <section id="ai" class="panel">
+    <section id="ai" data-home-section class="panel">
       <div class="panel-head">
         <span class="step ai-step">AI</span>
         <div class="grow">
@@ -95,7 +104,7 @@
       <div id="ai-result" class="ai-result" hidden></div>
     </section>
 
-    <section id="reco-wrap" class="panel" hidden>
+    <section id="reco-wrap" data-home-section class="panel" hidden>
       <div class="panel-head">
         <span class="step">✓</span>
         <div class="grow">
@@ -106,10 +115,11 @@
       </div>
       <div id="reco-list" class="cards" tabindex="-1"></div>
       <nav id="reco-pages" class="sf-pages" aria-label="맞춤 결과 페이지" hidden></nav>
+      <a class="btn ghost sf-more-support" href="#view-explore">지원사업 더 보기 →</a>
     </section>
 
     <!-- 2. 전체 탐색 -->
-    <section id="explore" class="panel">
+    <section id="explore" class="panel" data-subview="explore" tabindex="-1">
       <div class="panel-head">
         <span class="step">2</span>
         <div class="grow">
@@ -132,7 +142,7 @@
 
 
     <!-- 4. 내 지원 -->
-    <section id="mine" class="panel">
+    <section id="mine" class="panel" data-subview="mine" tabindex="-1">
       <div class="panel-head">
         <span class="step">4</span>
         <div class="grow">
@@ -146,7 +156,7 @@
     </section>
 
     <!-- 5. 도움말 -->
-    <section id="help" class="panel">
+    <section id="help" class="panel" data-subview="help" tabindex="-1">
       <div class="panel-head">
         <span class="step">?</span>
         <div>
@@ -155,17 +165,29 @@
         </div>
       </div>
       <div class="help-q">
-        <button type="button" class="btn ghost" aria-pressed="false" data-help="next">나는 뭐부터 해야 하나요?</button>
-        <button type="button" class="btn ghost" aria-pressed="false" data-help="income">이 소득이면 신청 가능해요?</button>
-        <button type="button" class="btn ghost" aria-pressed="false" data-help="leave">재학 중인데 휴학 중이면 되나요?</button>
-      </div>
-      <div id="help-answer" class="help-answer">
-        <p class="muted">위 질문 중 하나를 선택하세요.</p>
+        <div class="help-item">
+          <h3><button type="button" class="help-trigger" id="help-trigger-next" aria-expanded="false" aria-controls="help-panel-next" data-help="next">나는 뭐부터 해야 하나요?<span class="help-chevron" aria-hidden="true"></span></button></h3>
+          <div class="help-panel" id="help-panel-next" role="region" aria-labelledby="help-trigger-next" inert>
+            <div class="help-panel-inner"><div class="help-answer"></div></div>
+          </div>
+        </div>
+        <div class="help-item">
+          <h3><button type="button" class="help-trigger" id="help-trigger-income" aria-expanded="false" aria-controls="help-panel-income" data-help="income">이 소득이면 신청 가능해요?<span class="help-chevron" aria-hidden="true"></span></button></h3>
+          <div class="help-panel" id="help-panel-income" role="region" aria-labelledby="help-trigger-income" inert>
+            <div class="help-panel-inner"><div class="help-answer"></div></div>
+          </div>
+        </div>
+        <div class="help-item">
+          <h3><button type="button" class="help-trigger" id="help-trigger-leave" aria-expanded="false" aria-controls="help-panel-leave" data-help="leave">재학 중인데 휴학 중이면 되나요?<span class="help-chevron" aria-hidden="true"></span></button></h3>
+          <div class="help-panel" id="help-panel-leave" role="region" aria-labelledby="help-trigger-leave" inert>
+            <div class="help-panel-inner"><div class="help-answer"></div></div>
+          </div>
+        </div>
       </div>
     </section>
 
     <!-- 검증 질문 -->
-    <section class="panel survey">
+    <section class="panel survey" data-subview="help">
       <div class="panel-head">
         <span class="step">?</span>
         <div>
@@ -203,7 +225,7 @@
   </aside>
   </main>
 
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="toast" class="toast" hidden></div>
 
   <footer class="footer">Find Support · Bucheon university</footer>
 
