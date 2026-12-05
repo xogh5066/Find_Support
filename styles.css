@@ -150,10 +150,8 @@ section[id] { scroll-margin-top: 70px; }
   gap: 18px;
   align-items: start;
 }
-/* 모바일(720px 이하): 모든 섹션 1열 */
 .container > section { grid-column: 1 / -1; }
 
-/* 데스크톱(721px 이상): 6열 grid */
 @media (min-width: 721px) {
   .container { max-width: 1280px; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 18px 20px; padding: 0 24px 40px; }
   #alert-area,
@@ -543,12 +541,13 @@ details[open] .detail { animation: slideDown .3s var(--ease) both; }
 table.compare { width: 100%; border-collapse: collapse; font-size: 0.88rem; min-width: 560px; }
 table.compare th, table.compare td {
   border: 1px solid var(--border);
-  padding: 10px 12px;
+  padding: 12px 14px;
   text-align: left;
   vertical-align: top;
 }
 table.compare thead th { background: var(--surface-2); }
 table.compare tbody th { background: var(--surface-2); width: 130px; }
+table.compare tbody tr:nth-child(even) td { background: rgba(148, 163, 184, 0.06); }
 
 /* ---------- Help ---------- */
 .help-q { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
@@ -572,7 +571,6 @@ table.compare tbody th { background: var(--surface-2); width: 130px; }
 .counts strong { color: var(--primary); }
 
 /* ---------- Toast & footer ---------- */
-/* Bottom-right action feedback */
 .toast {
   position: fixed;
   right: max(16px, env(safe-area-inset-right));
@@ -1208,7 +1206,7 @@ body:has(.sf-confirm-dialog[open]) {
 .help-panel .help-answer { margin: 8px 0 12px; min-height: 0; animation: none; }
 @media (prefers-reduced-motion: reduce) { .help-panel, .help-chevron { transition: none; } }
 
-/* 화면 전환: 기존 DOM과 브라우저 저장 상태는 유지 */
+/* 화면 전환 */
 body:not([data-sf-view="explore"]) [data-subview="explore"],
 body:not([data-sf-view="mine"]) [data-subview="mine"],
 body:not([data-sf-view="help"]) [data-subview="help"] { display:none !important; }
@@ -1229,8 +1227,6 @@ body[data-sf-view="explore"] #explore,body[data-sf-view="mine"] #mine,body[data-
 @keyframes sf-view-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){body[data-sf-view] :is(#explore,#mine,#help)[data-subview]{animation:none!important}}
 
-
-/* Independent centering for the panel and its card grid. */
 body[data-sf-view="explore"] main.sf-workspace,
 body[data-sf-view="explore"] main.sf-workspace > .container {
   display:block; box-sizing:border-box; width:100%; max-width:none; min-width:0;
@@ -1251,7 +1247,6 @@ body[data-sf-view="explore"] #explore {
   body[data-sf-view="explore"] #ex-list > .card { min-width:0; width:100%; }
 }
 
-/* Hide scrollbar indicators in Explore without disabling scroll. */
 html:has(> body[data-sf-view="explore"]),
 body[data-sf-view="explore"],
 body[data-sf-view="explore"] #ex-list {
@@ -1265,7 +1260,6 @@ body[data-sf-view="explore"] #ex-list::-webkit-scrollbar {
 
 body:is([data-sf-view="mine"],[data-sf-view="help"]) .sf-calendar-rail {display:none}
 
-/* Shared deadline calendar: borderless dates and a lightweight draw animation. */
 #calendar .day {border-color:transparent;background:transparent}
 #calendar .day:not(.blank):hover {background:#eff4fb}
 #calendar .day.sel, #calendar .day.sel:hover {background:#e8efff;color:#1748a0}
@@ -1284,17 +1278,14 @@ body[data-sf-view="explore"] .sf-calendar-rail {position:static;width:calc(100% 
   body[data-sf-view="explore"] .sf-calendar-rail {position:sticky;top:76px;width:100%;margin:0;max-height:calc(100dvh - 92px);overflow:auto;scrollbar-width:none}
 }
 
-/* Preserve calendar geometry when the month or selected day changes. */
 #calendar .cal-grid { grid-template-rows: 24px repeat(6, 44px); }
 #calendar .cal-grid > .day { height:44px; min-height:44px; box-sizing:border-box; }
 #calendar #cal-caption { min-block-size:3em; }
 #calendar #cal-list { align-content:start; overflow-anchor:none; }
 #calendar, .sf-calendar-rail { overflow-anchor:none; }
 #calendar .panel-head, #calendar .panel-head .step { animation:none; }
-
 #calendar .cal-grid { overflow:clip; }
 
-/* Keep calendar action icons and labels inside their buttons. */
 #calendar .cal-item-actions > .sf-icon-action.btn {
   gap: 3px;
   padding-inline: 4px;
@@ -1316,7 +1307,6 @@ body[data-sf-view="explore"] .sf-calendar-rail {position:static;width:calc(100% 
 .sf-notice-popup .alert-copy{min-width:0;overflow-wrap:anywhere}
 .sf-notice-popup .alert-detail{flex-shrink:0}
 
-/* Keep feedback separate from the home notice launcher and open popup. */
 .sf-notice ~ .toast {
   bottom: calc(max(16px, env(safe-area-inset-bottom)) + 62px);
 }
@@ -1326,7 +1316,6 @@ body[data-sf-view="explore"] .sf-calendar-rail {position:static;width:calc(100% 
   bottom: auto;
 }
 
-/* Comparison: one persistent column heading per program. */
 #sf-compare-body {overflow:auto; min-height:0;}
 .sf-compare-matrix {width:100%; table-layout:fixed; border-collapse:separate; border-spacing:0; font-size:.9rem; line-height:1.5;}
 .sf-compare-matrix :is(th,td) {padding:11px clamp(5px,1.4vw,14px); text-align:left; vertical-align:top; overflow-wrap:anywhere; border-bottom:1px solid var(--border);}
@@ -1337,7 +1326,6 @@ body[data-sf-view="explore"] .sf-calendar-rail {position:static;width:calc(100% 
 .sf-compare-matrix .sf-compare-key td {font-weight:700; color:#17366a;}
 @media(max-width:520px){#sf-compare-body{padding-inline:8px}.sf-compare-matrix{font-size:.77rem}}
 
-/* Saved programs: one portrait-style card per row. */
 #mine-list.tracks {grid-template-columns:minmax(0,1fr); justify-items:center;}
 #mine-list > .track {box-sizing:border-box; width:min(100%,348px); min-width:0; padding:18px;}
 #mine-list > .track .track-head {flex-direction:column; align-items:stretch;}
@@ -1346,7 +1334,6 @@ body[data-sf-view="explore"] .sf-calendar-rail {position:static;width:calc(100% 
 #mine-list > .track :is(h3, .doc, .org) {overflow-wrap:anywhere;}
 #mine-list > .empty {width:100%;}
 
-/* Saved programs: wide centered panel, three portrait cards across on desktop. */
 body[data-sf-view="mine"] main.sf-workspace {width:100%;max-width:none;padding-inline:0;}
 body[data-sf-view="mine"] main.sf-workspace > .container {display:block;box-sizing:border-box;width:100%;max-width:none;margin-inline:auto;padding-inline:0;}
 body[data-sf-view="mine"] #mine {box-sizing:border-box;width:calc(100% - 32px);max-width:1880px;margin-inline:auto;}
@@ -1388,7 +1375,6 @@ body[data-sf-view="mine"]:not([data-sf-view="home"]) main.sf-workspace{max-width
 [data-theme="dark"] #mine .track[data-result-stage="선정"]{background:#203d34}
 [data-theme="dark"] #mine .track[data-result-stage="탈락"]{background:#412b35}
 
-/* Leave room for the fixed switch alongside the shared navigation. */
 body[data-sf-view]:not([data-sf-view="home"]) .tabbar-inner {padding-inline-start:96px;}
 @media(max-width:600px){.tabbar-inner{padding-inline-start:96px}}
 :root[data-theme="dark"]{--bg:#101114;--surface:#1a1c20;--surface-2:#24272d;--text:#f2f3f6;--muted:#b6bdc9;--border:#373b44;--primary:#8db7ff;--primary-2:#5b98ff;}
@@ -1403,7 +1389,6 @@ body[data-sf-view]:not([data-sf-view="home"]) .tabbar-inner {padding-inline-star
 [data-theme="dark"] #calendar .day:not(.sel):not(.blank):hover{background:#2b303a;}
 [data-theme="dark"] input,[data-theme="dark"] select,[data-theme="dark"] textarea{background:var(--surface-2);color:var(--text);border-color:var(--border);}
 
-/* Dark theme only: controls and fields use distinct neutral surfaces. */
 :root[data-theme="dark"] {--sf-dark-button:#373b43;--sf-dark-field:#24272c;--sf-dark-control-border:#555c67;}
 html[data-theme="dark"] body :is(button:not(.primary):not(#sf-theme-toggle),.btn:not(.primary):not(.big),.card details > summary):not(.day):not(.ai-step):not(.help-trigger) {background:var(--sf-dark-button);color:#edf0f5;border-color:var(--sf-dark-control-border);}
 html[data-theme="dark"] body :is(button:not(.primary):not(#sf-theme-toggle),.btn:not(.primary):not(.big)):not(.day):hover:not(:disabled) {background:#474e59;color:#fff;}
@@ -1415,7 +1400,6 @@ html[data-theme="dark"] body #sf-live-preview li {border-color:var(--border);}
 html[data-theme="dark"] body #sf-live-preview .sf-preview-counts span {background:#354253;color:#e2edff;}
 html[data-theme="dark"] body #sf-live-preview .sf-preview-counts span+span {background:#473c2b;color:#f4dfb9;}
 
-/* AI consultation guide and input: separate, readable dark surfaces. */
 html[data-theme="dark"] #ai .ai-guide {background:#30343c;color:#edf0f5;border:1px solid #4c535f;}
 html[data-theme="dark"] #ai .ai-guide a {color:#a9c8ff;text-decoration:underline;text-underline-offset:2px;}
 html[data-theme="dark"] body #ai #memo-input {background:#23262c;color:#f1f3f6;border:1px solid #616b7b;}
@@ -1424,14 +1408,11 @@ html[data-theme="dark"] body #ai #memo-input.over {border-color:var(--bad);}
 
 /* =====================================================================
    Gestalt layer (2026-12-04)
-   근접(proximity) · 유사(similarity) · 공동 영역(common region) · 전경/배경(figure-ground)
-   기존 규칙은 그대로 두고 이 블록만 덧씌웁니다. 되돌리려면 이 블록을 지우세요.
-   유지: 탐색 카드 크기·4열 배치·카드 내부, 내 지원 3열, 다크 스위치(좌상단), 공고 알림(우하단)
    ===================================================================== */
 :root{
-  --g-gap-in:8px;          /* 같은 묶음 안 */
-  --g-gap-group:16px;      /* 묶음과 묶음 사이 */
-  --g-region:#f3f6fb;      /* 공동 영역 배경 */
+  --g-gap-in:8px;
+  --g-gap-group:16px;
+  --g-region:#f3f6fb;
   --g-region-border:#e1e8f2;
   --g-accent-soft:#e9f1ff;
   --g-accent-ink:#1748a0;
@@ -1441,16 +1422,14 @@ html[data-theme="dark"] body #ai #memo-input.over {border-color:var(--bad);}
   --g-region-border:#3a414d;
   --g-accent-soft:#1c2a42;
   --g-accent-ink:#d3e3ff;
-  --sf-dark-button:#363d49;          /* 버튼: 패널(#1a1c20)·안내 박스보다 밝게 */
-  --sf-dark-field:#131519;           /* 입력칸: 패널보다 한 단계 어둡게(오목) */
+  --sf-dark-button:#363d49;
+  --sf-dark-field:#131519;
   --sf-dark-control-border:#5b6474;
 }
 
-/* ---------- 공통: 패널 머리 리듬 (제목·설명은 가깝게, 본문과는 떨어뜨림) ---------- */
 .panel-head{margin-bottom:20px}
 .panel-head h2 + .muted,.panel-head h2 + p{margin-top:4px}
 
-/* ---------- 홈: 시작점 두 개를 한 묶음으로 ---------- */
 .hero .sf-start{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:26px}
 .hero .sf-start .btn.big{margin-top:0}
 html body .hero .sf-start a.sf-start-ai{
@@ -1464,32 +1443,25 @@ html body .hero .sf-start a.sf-start-ai:hover{background:#ffffff17!important;bor
 .hero .sf-start-hint span + span::before{background:#fff}
 .hero .sf-start + .sf-start-hint + .notice{margin-top:10px}
 
-/* 시작 패널(진단·AI)이 먼저, 바로가기는 그 아래 보조 영역으로 */
 body[data-sf-view="home"] .container > #diagnose{order:1}
 body[data-sf-view="home"] .container > #ai{order:1}
 body[data-sf-view="home"] .container > #reco-wrap{order:2}
 body[data-sf-view="home"] .container > .sf-shortcuts{order:3}
-/* 같은 역할 = 같은 모양: 두 시작 패널의 상단 강조선을 통일 */
 #diagnose,#ai{border-top:3px solid var(--primary)}
-/* 바로가기: 배경 쪽으로 물러나는 가벼운 영역 */
 .sf-shortcuts.panel{background:transparent;border:1px dashed var(--g-region-border);box-shadow:none;padding:14px}
 .sf-shortcut-grid{gap:10px}
 .sf-shortcut-grid a{background:var(--surface);padding:12px 14px;gap:2px}
 [data-theme="dark"] .sf-shortcut-grid a{background:var(--surface)}
 
-/* AI 상담: 안내 → 입력 → 실행 이 한 흐름으로 읽히도록 */
 #ai .ai-guide{border-radius:12px;border:1px solid var(--g-region-border);border-inline-start:3px solid var(--primary);background:var(--g-region)}
 #ai .memo-box{margin-top:var(--g-gap-group)}
 
-/* ---------- 지원사업 탐색: 검색·필터를 하나의 공동 영역으로 (카드는 손대지 않음) ---------- */
 #explore .filters{padding:10px;border-radius:16px;background:var(--g-region);border:1px solid var(--g-region-border)}
 #explore .filters :is(input[type="search"],select){background:var(--surface);border-color:var(--g-region-border)}
 #explore .filters .check{padding:0 8px}
 #explore #ex-count{margin:18px 0 6px;font-weight:700;color:var(--text)}
 #explore #ex-count + p{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 0 14px;font-size:.88rem;color:var(--muted)}
 
-/* ---------- 내 지원 관리: 다음 할 일 → 상태 → 비교·삭제 ---------- */
-/* 1) 다음 할 일: 화면에서 가장 먼저 보이는 전경 */
 html body #mine-priority:not([hidden]){
   display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px 18px;
   padding:16px 18px;margin-bottom:var(--g-gap-group);border-radius:16px;
@@ -1504,11 +1476,9 @@ html body #mine-priority:not([hidden]){
 #mine-priority .btn{min-height:38px;padding-inline:16px}
 @media(max-width:720px){html body #mine-priority:not([hidden]){grid-template-columns:minmax(0,1fr)}#mine-priority .btn{justify-self:start}}
 
-/* 필터 줄: 라벨과 선택칸을 한 덩어리로 (라벨 줄바꿈 깨짐 수정) */
 .mine-filter{white-space:nowrap;font-weight:650;font-size:.92rem;margin-block:0 var(--g-gap-group)}
 .mine-filter select{width:auto;min-width:min(100%,200px);padding:8px 12px}
 
-/* 2) 카드 안: 마감일·진행 단계·남은 서류를 한 영역으로 */
 #mine-list > .track{gap:12px}
 #mine-list .track-status{display:grid;gap:10px;padding:12px;border-radius:12px;background:var(--surface);border:1px solid var(--g-region-border)}
 #mine-list .track-status .deadline-note{justify-self:start;padding:4px 10px;border-radius:999px;background:var(--g-accent-soft);color:var(--g-accent-ink);font-size:.84rem}
@@ -1517,26 +1487,21 @@ html body #mine-priority:not([hidden]){
 #mine-list .track-status .progress{height:22px}
 #mine-list .track-status .mine-doc-count{font-size:.9rem}
 #mine-list .mine-docs > summary{padding:6px 0}
-/* 3) 비교·삭제: 가장 아래, 가장 약하게 */
 #mine-list .track-actions{margin-top:auto;justify-content:space-between;color:var(--muted)}
 #mine-list .track-actions .cmp{font-weight:600}
 
-/* ---------- 다크 모드: 안내 박스 · 버튼 · 입력칸을 서로 다른 면으로 ---------- */
 html[data-theme="dark"] #ai .ai-guide{background:#1c2433;border-color:#34425a;border-inline-start-color:var(--primary);color:#e6ebf3}
 html[data-theme="dark"] body #ai #memo-input{background:var(--sf-dark-field);border-color:#5b6474}
 html[data-theme="dark"] #explore .filters{background:var(--g-region)}
 html[data-theme="dark"] body #explore .filters :is(input[type="search"],select){background:var(--sf-dark-field);border-color:var(--sf-dark-control-border)}
-/* 선택된 버튼(.on)이 다크 모드에서 사라지던 문제: 선택 상태를 다시 구분 */
 html[data-theme="dark"] body .btn.on:not(.primary):not(.sf-icon-action){background:#2a4675!important;border-color:#7ea6f0!important;color:#fff!important}
 html[data-theme="dark"] #mine-priority .mp-meta li{background:#252a33}
 html[data-theme="dark"] #mine-list .track-status{background:#1f2228}
-/* 다크 모드에서도 시작 패널 상단선이 너무 밝지 않게 */
 html[data-theme="dark"] :is(#diagnose,#ai){border-top-color:#5b8fe6}
 html[data-theme="dark"] body #mine-priority:not([hidden]){background:var(--g-accent-soft);color:var(--text)}
 
 /* =====================================================================
    AI 맞춤 상담 결과 창 (2026-12-05)
-   전경: 먼저 할 일 / 유사: 검토 상태 색·아이콘 / 공동 영역: 마감·서류 묶음, 조건 태그, AI 조언 말풍선
    ===================================================================== */
 #sf-ai-dialog{
   --r-bg:#f3f6fb; --r-card:#ffffff; --r-line:#dfe6f0; --r-soft:#f4f7fb; --r-ink:#17263b; --r-muted:#5b6b80;
@@ -1555,7 +1520,6 @@ html body #sf-ai-dialog{background:var(--r-bg);color:var(--r-ink);border-color:v
 #sf-ai-title:focus{outline:none}
 #sf-ai-title:focus-visible{outline:2px solid var(--primary);outline-offset:3px;border-radius:6px}
 
-/* 상단 요약 */
 #sf-ai-body .sfr-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:4px}
 #sf-ai-body .sfr-mode{padding:3px 10px;border-radius:999px;background:var(--primary);color:#fff;font-size:.8rem;font-weight:700}
 html[data-theme="dark"] #sf-ai-body .sfr-mode{color:#0f1830}
@@ -1567,7 +1531,6 @@ html[data-theme="dark"] #sf-ai-body .sfr-mode{color:#0f1830}
 #sf-ai-body .sfr-stats .is-ok b{color:var(--r-ok-ink)} #sf-ai-body .sfr-stats .is-hold b{color:var(--r-hold-ink)} #sf-ai-body .sfr-stats .is-none b{color:var(--r-none-ink)}
 #sf-ai-body .sfr-section{font-size:1rem;margin:0 0 10px}
 
-/* 카드 */
 html body #sf-ai-dialog .sf-ai-cards{gap:14px;margin:0}
 html body #sf-ai-dialog .sf-ai-cards > li.sfr-card{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:16px;background:var(--r-card);border:1px solid var(--r-line);border-top:4px solid var(--r-line);color:var(--r-ink)}
 html body #sf-ai-dialog .sf-ai-cards > li.sfr-card.is-ok{border-top-color:var(--r-ok-ink)}
@@ -1605,17 +1568,14 @@ html body #sf-ai-dialog .sf-ai-cards > li.sfr-card.is-hold{border-top-color:var(
 #sf-ai-body .sfr-facts dt{align-self:start;padding-top:1px}
 #sf-ai-body .sfr-facts > div:has(.sfr-docs){grid-template-columns:1fr;gap:5px}
 
-/* 2026-12-05 피드백: 다크 모드 상단 메뉴 hover · 캘린더 건수 배지 */
 html[data-theme="dark"] body .tabbar a:hover{background:#26344d;color:#e6eeff}
 html[data-theme="dark"] body .tabbar a[aria-current="page"]:hover{color:#e6eeff}
 html[data-theme="dark"] body #calendar .day .dot{background:#f2b544;color:#1f1400;font-weight:800;font-size:10.5px}
 html[data-theme="dark"] body #calendar .day .dot.fav{background:#7fb0ff;color:#0b1a33}
 html[data-theme="dark"] body #calendar .day.sel .dot{background:#fff;color:#1748a0}
 
-/* 2026-12-05 피드백: 공고 알림 버튼과 팝업 사이 간격 */
 html body .sf-notice-popup{bottom:calc(100% + 12px)}
 
-/* 2026-12-05 피드백: AI 공고 종류 버튼 간격 · 선택칸 화살표 여백 · 비교표 항목명 가운데 정렬 */
 html body #ai [role="group"]:has(> [data-ai-mode]){display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
 html body #ai-mode-note{flex-basis:100%;margin:6px 0 14px}
 html body select:not([multiple]){-webkit-appearance:none;appearance:none;padding-right:44px!important;
@@ -1625,7 +1585,7 @@ html[data-theme="dark"] body select:not([multiple]){background-image:url("data:i
 html body .sf-compare-matrix :is(thead th:first-child, tbody th){text-align:center;vertical-align:middle}
 
 /* =====================================================================
-   도움말 확장 (2026-12-05): 검색·분류 / 사용 가이드 / 질문 6개 / 서류 / 용어 / 화면 표시 / 옆 칸
+   도움말 확장 (2026-12-05)
    ===================================================================== */
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #help{--h-soft:var(--surface-2);--h-line:var(--border)}
@@ -1649,84 +1609,132 @@ html body #help .help-chip.is-on{border-color:var(--primary);background:color-mi
 #help .help-guide strong{font-size:.95rem}
 #help .help-guide p{margin:4px 0 6px;font-size:.84rem;color:var(--muted);line-height:1.5}
 #help .help-guide a{font-size:.84rem;font-weight:700;color:var(--primary);text-decoration:none}
-#help .help-q{display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
-#help .help-item{border:0!important;border-radius:10px;background:var(--h-soft);overflow:hidden}
-#help .help-item h4{margin:0}
-#help .help-item:has(.help-trigger[aria-expanded="true"]){box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--primary) 55%,transparent)}
-#help .help-panel .help-answer{padding:0 12px}
-#help .help-deadlines,#help .help-checklist{list-style:none;margin:6px 0 0;padding:0;display:grid}
-#help .help-deadlines li{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--h-line)}
-#help .help-deadlines li:first-child{border-top:0}
-#help .help-dday{flex:none;min-width:52px;text-align:center;padding:3px 6px;border-radius:8px;background:#fff1dc;color:#8a4b07;font-weight:800;font-size:.82rem}
-#help .help-dday.is-soon{background:#ffe3ea;color:#a3123a}
-#help .help-dname{flex:1;min-width:0;overflow-wrap:anywhere;font-size:.9rem}
-#help .help-dname small,#help .help-checklist small{display:block;color:var(--muted);font-size:.78rem}
-#help .help-checklist li{padding:8px 0;border-top:1px solid var(--h-line)}
-#help .help-checklist li:first-child{border-top:0}
-#help .help-docs{list-style:none;margin:0;padding:0;display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
-@media(max-width:560px){#help .help-docs{grid-template-columns:1fr}}
-#help .help-docs li{display:grid;gap:3px;align-content:start;padding:11px 13px;border:1px solid var(--h-line);border-radius:12px;background:var(--h-soft)}
-#help .help-docs span{font-size:.84rem;color:var(--muted)}
-#help .help-docs a{font-size:.82rem;font-weight:700;color:var(--primary);text-decoration:none;justify-self:start}
-#help .help-docs small{font-size:.78rem}
-#help .help-note{margin:2px 0 0;font-size:.8rem}
-#help .help-terms{display:flex;flex-wrap:wrap;gap:6px}
-html body #help .help-term{padding:7px 12px;border-radius:10px;border:1px dashed var(--muted);background:var(--h-soft);color:var(--text);font:inherit;font-size:.86rem;font-weight:700;cursor:pointer}
-html body #help .help-term[aria-expanded="true"]{border-style:solid;border-color:var(--primary);background:color-mix(in srgb,var(--primary) 14%,var(--surface))}
-#help .help-term-def{padding:12px 14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--primary) 45%,transparent);background:color-mix(in srgb,var(--primary) 8%,var(--surface))}
-#help .help-term-def p{margin:4px 0 0;font-size:.9rem;line-height:1.6}
-#help .help-badges{margin:0;display:grid;gap:8px}
-#help .help-badges > div{display:flex;align-items:center;gap:12px}
-#help .help-badges dd{margin:0;font-size:.86rem;color:var(--muted)}
-#help .help-pill{display:inline-block;min-width:116px;text-align:center;padding:4px 10px;border-radius:999px;font-size:.82rem;font-weight:800}
-#help .help-pill.is-match{background:#e3edff;color:#1748a0}
-#help .help-pill.is-check{background:#fff1dc;color:#8a4b07}
-#help .help-pill.is-ok{background:#e3f5ec;color:#0b6b45}
-#help .help-pill.is-hold{background:#eef1f5;color:#4b5563}
-#help .help-side{display:grid;gap:12px;min-width:0}
-#help .help-card{padding:16px;border:1px solid var(--h-line);border-radius:16px;background:var(--h-soft)}
-#help .help-card h3{margin:0 0 10px;font-size:.98rem}
-#help .help-card p{margin:0 0 10px;font-size:.84rem;line-height:1.6}
-#help .help-status-line{font-weight:700;color:var(--muted)}
-#help .help-status-line.is-done{color:var(--text)}
-#help .help-stats{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-#help .help-stats li{display:grid;padding:8px 4px;border-radius:10px;background:var(--surface);text-align:center;font-size:.74rem;color:var(--muted)}
-#help .help-stats b{font-size:1.15rem;color:var(--text)}
-#help .help-contacts{list-style:none;margin:0;padding:0}
-#help .help-contacts li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--h-line);font-size:.88rem}
-#help .help-contacts li:first-child{border-top:0}
-#help .help-contacts small{display:block;color:var(--muted);font-size:.76rem}
-#help .help-contacts a{font-weight:800;color:var(--primary);text-decoration:none;white-space:nowrap}
-html body #help .help-clear{background:#fff0f2;border-color:#f2b8c2;color:#a3123a}
-@media(max-width:560px){#help .help-badges > div{flex-direction:column;align-items:flex-start;gap:4px}}
-/* 도움말 다크 */
-html[data-theme="dark"] body #help .help-search{background:var(--sf-dark-field);border-color:var(--sf-dark-control-border)}
-html[data-theme="dark"] body #help .help-chip{background:#262a31;border-color:#3a404b;color:#b3bccb}
-html[data-theme="dark"] body #help .help-chip.is-on{background:#1c2a42;border-color:#4d74b8;color:#d3e3ff}
-html[data-theme="dark"] body #help :is(.help-guide li,.help-item,.help-docs li,.help-card){background:#22252b;border-color:#343a45}
-html[data-theme="dark"] body #help .help-term{background:#22252b;border-color:#5b6474;color:#edf0f5}
-html[data-theme="dark"] body #help .help-term[aria-expanded="true"]{background:#1c2a42;border-color:#4d74b8}
-html[data-theme="dark"] body #help .help-term-def{background:#1a2233;border-color:#34507f}
-html[data-theme="dark"] body #help .help-stats li{background:#1b1d22}
-html[data-theme="dark"] body #help :is(.help-guide a,.help-docs a,.help-contacts a){color:#8fb6ff}
-html[data-theme="dark"] body #help .help-dday{background:#45331a;color:#ffd59a}
-html[data-theme="dark"] body #help .help-dday.is-soon{background:#4a2333;color:#ffb3c7}
-html[data-theme="dark"] body #help .help-pill.is-match{background:#1c2a42;color:#d3e3ff}
-html[data-theme="dark"] body #help .help-pill.is-check{background:#45331a;color:#ffd59a}
-html[data-theme="dark"] body #help .help-pill.is-ok{background:#173d2e;color:#a3ebc9}
-html[data-theme="dark"] body #help .help-pill.is-hold{background:#2c3038;color:#c3c9d3}
-html[data-theme="dark"] body #help .help-clear{background:#3a1f26!important;border-color:#6b3442!important;color:#ffb3c0!important}
-html[data-theme="dark"] body #help .help-trigger{background:transparent}
-html[data-theme="dark"] body #help .help-trigger:hover,html[data-theme="dark"] body #help .help-trigger[aria-expanded="true"]{background:#2a2e36}
+#help .help-guide a:hover{text-decoration:underline}
+#help .help-terms{display:flex;flex-wrap:wrap;gap:7px}
+html body #help .help-term{padding:7px 12px;border-radius:10px;border:1px solid var(--h-line);background:var(--h-soft);color:var(--text);font:inherit;font-size:.86rem;font-weight:700;cursor:pointer}
+html body #help .help-term[aria-expanded="true"]{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 14%,var(--surface))}
+#help .help-term-def{padding:12px 14px;border-radius:12px;background:var(--h-soft);border-inline-start:3px solid var(--primary)}
+#help .help-term-def p{margin:4px 0 0;font-size:.9rem;line-height:1.55}
+#help .help-deadlines,#help .help-checklist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#help .help-deadlines li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:9px 11px;border-radius:10px;background:var(--surface);border:1px solid var(--h-line)}
+#help .help-dday{padding:3px 9px;border-radius:999px;font-size:.78rem;font-weight:800;background:color-mix(in srgb,var(--primary) 14%,var(--surface));color:var(--primary)}
+#help .help-dday.is-soon{background:#fde7ea;color:#a01c34}
+#help .help-dname{min-width:0;overflow-wrap:anywhere;font-weight:700;font-size:.9rem}
+#help .help-dname small{display:block;font-weight:500;color:var(--muted)}
+#help .help-checklist li{padding:9px 11px;border-radius:10px;background:var(--surface);border:1px solid var(--h-line)}
+#help .help-checklist small{display:block;margin-top:2px;color:var(--muted)}
 
-/* 2026-12-05: 로고 적용 (히어로 아이콘 · 소개 카드 가로 로고) */
-html body .hero .brand-logo-icon{display:block;width:34px;height:34px;padding:0;background:none;border-radius:0;flex:none}
-html body .hero .eyebrow:has(.brand-logo-icon){display:inline-flex;align-items:center;gap:10px}
-html body .hero-console .console-top{display:block;line-height:0}
-html body .hero-console .console-logo{display:block;width:min(100%,230px);height:auto}
+#help .help-side{display:grid;gap:12px}
+#help .help-card{display:grid;gap:10px;padding:15px;border:1px solid var(--h-line);border-radius:16px;background:var(--h-soft)}
+#help .help-card h3{margin:0;font-size:.96rem}
+#help .help-card p{font-size:.86rem;color:var(--muted);line-height:1.5}
+#help .help-status-line{font-weight:700;color:var(--text)!important}
+#help .help-status-line.is-done{color:var(--ok)!important}
+#help .help-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;list-style:none;margin:0;padding:0;text-align:center}
+#help .help-stats li{padding:8px 4px;border-radius:10px;background:var(--surface);border:1px solid var(--h-line);font-size:.76rem;color:var(--muted)}
+#help .help-stats b{display:block;font-size:1.1rem;color:var(--text);font-variant-numeric:tabular-nums}
+#help .help-links{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+#help .help-links a{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:9px 11px;border-radius:10px;background:var(--surface);border:1px solid var(--h-line);color:var(--text);text-decoration:none;font-size:.88rem;font-weight:700}
+#help .help-links a:hover{border-color:var(--primary)}
+#help .help-links small{font-weight:500;color:var(--muted);font-size:.76rem}
+html body #help .help-danger{color:#a82038;border-color:color-mix(in srgb,#a82038 35%,var(--h-line))}
+html[data-theme="dark"] #help .help-num{color:#0f1830}
+html[data-theme="dark"] #help .help-dday.is-soon{background:#4b1f29;color:#ffb4c0}
+html[data-theme="dark"] body #help .help-danger{color:#ffb4c0;border-color:#743544}
 
-/* 2026-12-05: 내 데이터 지우기 확인 팝업 */
-.sf-confirm-desc{margin:8px 0 0;font-size:.92rem;line-height:1.6;color:var(--muted,#536379);word-break:keep-all}
-html body .sf-confirm-actions .sf-confirm-danger{background:#c62848;border-color:#c62848;color:#fff}
-html body .sf-confirm-actions .sf-confirm-danger:hover{background:#a81f3c;border-color:#a81f3c}
-html[data-theme="dark"] body .sf-confirm-actions .sf-confirm-danger{background:#d6405f;border-color:#d6405f;color:#fff}
+.sf-confirm-desc{margin:8px 0 0;font-size:.9rem;line-height:1.55;color:var(--muted);word-break:keep-all}
+html body .sf-confirm-danger{background:#b4233c!important;border-color:#b4233c!important;color:#fff!important}
+html body .sf-confirm-danger:hover{background:#931a30!important}
+html[data-theme="dark"] .sf-confirm-dialog{background:#21242b;color:#eef1f6;border-color:#3a404b}
+html[data-theme="dark"] .sf-confirm-title{color:#eef1f6}
+html[data-theme="dark"] .sf-confirm-desc{color:#b3bccb}
+
+/* =====================================================================
+   추가: 카드·비교표·출처 배지 가독성 개선
+   ===================================================================== */
+
+/* [개선 ⑤] 출처 배지와 순수 사업명 분리 레이아웃 */
+.program-header-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.program-header-wrap.is-compact {
+  gap: 4px;
+}
+.program-title-text {
+  line-height: 1.45;
+  word-break: keep-all;
+}
+
+.source-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.badge-bokjiro {
+  background-color: #e8f5e9;
+  color: #1b5e20;
+  border: 1px solid #c8e6c9;
+}
+.badge-gov24 {
+  background-color: #e3f2fd;
+  color: #0d47a1;
+  border: 1px solid #bbdefb;
+}
+.badge-lh {
+  background-color: #fff3e0;
+  color: #e65100;
+  border: 1px solid #ffe0b2;
+}
+.badge-sample {
+  background-color: #f3e5f5;
+  color: #4a148c;
+  border: 1px solid #e1bee7;
+}
+.badge-default {
+  background-color: var(--surface-2);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+
+[data-theme="dark"] .badge-bokjiro {
+  background-color: #133925;
+  color: #a5d6a7;
+  border-color: #1e5438;
+}
+[data-theme="dark"] .badge-gov24 {
+  background-color: #132c52;
+  color: #90caf9;
+  border-color: #1e4278;
+}
+[data-theme="dark"] .badge-lh {
+  background-color: #4a2a0b;
+  color: #ffcc80;
+  border-color: #6b3d12;
+}
+[data-theme="dark"] .badge-sample {
+  background-color: #36194a;
+  color: #e1bee7;
+  border-color: #50276e;
+}
+
+/* [개선 ①] 비교표 셀의 지나치게 긴 텍스트 3줄 말줄임 처리 */
+.compare-cell-clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.5;
+  max-height: 4.5em;
+  cursor: help;
+}
