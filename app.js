@@ -233,6 +233,34 @@
     String(s).replace(/[&<>"']/g, (c) => ({
       "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
     }[c]));
+
+  // [개선 ⑤] 출처 태그([복지로], [실시간], [LH주거], [샘플])와 순수 사업명 분리
+  function renderProgramTitleHtml(rawName = "", compact = false) {
+    const match = String(rawName || "").match(/^\s*\[(실시간|복지로|LH주거|샘플)\]\s*(.+)$/);
+    if (!match) return `<span class="program-title-text">${esc(rawName)}</span>`;
+
+    const [, tag, title] = match;
+    const badgeClassMap = {
+      "실시간": "badge-gov24",
+      "복지로": "badge-bokjiro",
+      "LH주거": "badge-lh",
+      "샘플": "badge-sample"
+    };
+    const cls = badgeClassMap[tag] || "badge-default";
+    return `<div class="program-header-wrap${compact ? " is-compact" : ""}">
+      <span class="source-badge ${cls}">${esc(tag)}</span>
+      <span class="program-title-text">${esc(title)}</span>
+    </div>`;
+  }
+
+  // [개선 ④] 신청 기간 포맷 ('상시 ~ 상시' 중복 제거)
+  function formatApplyPeriod(p) {
+    if (!p.applyStart && !p.applyEnd) return "상시 접수";
+    const start = p.applyStart || "공고일";
+    const end = p.applyEnd || "상시";
+    return start === end ? start : `${start} ~ ${end}`;
+  }
+
   const findProgram = (id) => P.find((p) => p.id === id);
   const favs = () => load(K.fav, {});
   const alertIds = () => load(K.alerts, []);
@@ -378,7 +406,7 @@
     dialog.querySelector("[data-reset-ok]")?.focus({ preventScroll: true });
   }
 
-  /* ---------- 내 데이터 모두 지우기 확인 모달 (진단 초기화 모달과 같은 디자인) ---------- */
+  /* ---------- 내 데이터 모두 지우기 확인 모달 ---------- */
   function openClearDataModal(triggerEl, onConfirm) {
     let dialog = document.getElementById("sf-clear-dialog");
     if (!dialog) {
@@ -482,7 +510,7 @@
     const body = $("#wiz-body");
     body.innerHTML = stepHTML(wiz.step);
     body.classList.remove("step-in");
-    void body.offsetWidth; // 애니메이션 재시작
+    void body.offsetWidth;
     body.classList.add("step-in");
     $("#wiz-bar").style.width = `${(wiz.step / last) * 100}%`;
     $("#wiz-count").textContent = `${wiz.step + 1} / ${last + 1}`;
@@ -491,7 +519,6 @@
     updateLive();
   }
 
-  // 현재 화면의 입력값을 wiz 상태에 반영
   function readStepInputs() {
     const v = (id) => {
       const el = document.getElementById(id);
@@ -718,7 +745,7 @@
           <span class="org">${esc(p.provider)} · ${esc(p.org)}</span>
           ${recent ? '<span class="badge new">최근 변경</span>' : ""}
         </div>
-        <h3>${esc(p.name)}</h3>
+        <h3>${renderProgramTitleHtml(p.name)}</h3>
         <div class="badges">
           ${verdict}
           <span class="badge">${esc(p.category)}</span>
@@ -752,6 +779,7 @@
                 ${r ? `<ul class="checks">${checks}</ul>` : ""}
                 ${p.needsReview ? `<p>신청자 거주 요건 등 전체 자격은 공식 공고에서 확인해 주세요.</p>` : ""}`;
             })()}
+            ${p.benefitDetail && p.benefitDetail !== p.amount ? `<h4>지원 내용 상세</h4><p class="raw-text">${esc(p.benefitDetail)}</p>` : ""}
             ${p.eligibilityText ? `<h4>원문 대상 요약</h4><p class="raw-text">${esc(p.eligibilityText)}</p>` : ""}
             <h4>필요 서류</h4>
             <ul class="docs">${p.docs.map((d) => `<li><b>${esc(d.name)}</b><small>${esc(d.how)}</small></li>`).join("")}</ul>
@@ -848,9 +876,8 @@
           <div class="track-head">
             <div>
               <span class="org">${esc(p.provider)} · ${esc(p.org)}</span>
-              <h3>${esc(p.name)}</h3>
+              <h3>${renderProgramTitleHtml(p.name, true)}</h3>
             </div>
-
           </div>
           ${changed ? `<div class="change-note">🔄 공고 정보가 ${esc(p.updatedAt)}에 바뀌었어요. 조건을 다시 확인하세요.
             <button type="button" class="btn small" data-ack="${esc(id)}">확인함</button></div>` : ""}
@@ -903,18 +930,22 @@
     }
     const row = (label, fn) =>
       `<tr><th>${label}</th>${sel.map((p) => `<td>${fn(p)}</td>`).join("")}</tr>`;
+    const clampCell = (text) => {
+      const safe = esc(text || "-");
+      return `<div class="compare-cell-clamp" title="${safe}">${safe}</div>`;
+    };
     box.hidden = false;
     box.innerHTML = `
       <h3>지원사업 비교 <small>(최대 3개)</small></h3>
       <div class="table-wrap"><table class="compare">
-        <thead><tr><th></th>${sel.map((p) => `<th>${esc(p.name)}</th>`).join("")}</tr></thead>
+        <thead><tr><th></th>${sel.map((p) => `<th>${renderProgramTitleHtml(p.name, true)}</th>`).join("")}</tr></thead>
         <tbody>
           ${row("구분", (p) => esc(p.provider))}
-          ${row("지원 금액", (p) => esc(p.amount))}
-          ${row("신청 기간", (p) => `${esc(p.applyStart || "상시")} ~ ${esc(p.applyEnd || "상시")}`)}
-          ${row("필요 서류", (p) => p.docs.map((d) => esc(d.name)).join(", "))}
-          ${row("접수처", (p) => esc(p.channel))}
-          ${row("자주 탈락하는 이유", (p) => p.rejectReasons.map(esc).join(", "))}
+          ${row("지원 금액", (p) => clampCell(p.amount))}
+          ${row("신청 기간", (p) => esc(formatApplyPeriod(p)))}
+          ${row("필요 서류", (p) => clampCell(p.docs.map((d) => d.name).join(", ")))}
+          ${row("접수처", (p) => clampCell(p.channel))}
+          ${row("자주 탈락하는 이유", (p) => clampCell(p.rejectReasons.join(", ")))}
         </tbody>
       </table></div>`;
   }
@@ -988,7 +1019,7 @@
         return `<li class="cal-item ${favMap[p.id] ? "fav" : ""}">
           <div class="cal-info">
             <small>${esc(p.org)} · ${esc(p.category)}</small>
-            <h3>${esc(p.name)}</h3>
+            <h3>${renderProgramTitleHtml(p.name, true)}</h3>
             <div class="cal-item-meta"><span class="dd ${left >= 0 && left <= 3 ? "urgent" : ""}">${label}</span><time datetime="${esc(p.applyEnd)}">${esc(p.applyEnd)} 마감</time></div>
             <p class="cal-amount">${esc(p.amount)}</p>
           </div>
@@ -1252,7 +1283,6 @@
         <ol class="steps"><li>내 지원에서 해당 공고의 진행 단계를 ‘신청완료’로 바꿔요.</li><li>접수증이나 신청 번호를 캡처해 보관해요.</li><li>공고의 결과 발표일을 확인하고 단계를 ‘결과대기’로 바꿔요.</li><li>추가 서류 요청 문자나 메일을 놓치지 않도록 확인해요.</li><li>결과가 나오면 ‘선정’ 또는 ‘탈락’으로 기록해요. 탈락했다면 비교표의 ‘자주 탈락하는 이유’를 참고해 다음 공고를 준비해요.</li></ol>
         <p><a class="btn small" href="#view-mine">내 지원으로 이동 →</a></p>`;
     }
-    // 탐색 카드의 자세히 보기와 같은 .detail 블록 규칙을 쓰도록 한 번 감쌈
     out.innerHTML = `<div class="detail">${out.innerHTML}</div>`;
   }
 
@@ -1319,8 +1349,6 @@
     renderHelpSide();
   }
 
-  /* ---------- 설문 ---------- */
-
   /* ---------- AI 맞춤 상담 ---------- */
   const AI = { memos: [], busy: false, mode: "live" };
   const aiModeLabel = () => AI.mode === "demo" ? "시연용 공고" : "실제 공고";
@@ -1357,11 +1385,6 @@
     btn.textContent = on ? "잠시만 기다려 주세요…" : "AI에게 진단 받기";
   }
 
-  const skeletonHTML = () => `
-    <div class="skeleton">
-      <span></span><span></span><span class="short"></span>
-    </div>`;
-
   function errorMessage(code) {
     if (code === "no_key") return "서버의 팩트챗 설정이 완료되지 않았습니다. 아래는 규칙 기반 안내입니다.";
     if (code === "rate_limited") return "요청이 많아요. 잠시 후 다시 시도해 주세요. 지금은 규칙 기반 안내를 보여드려요.";
@@ -1369,7 +1392,6 @@
     return "AI 상담을 사용할 수 없어요. 규칙 기반 안내를 보여드려요.";
   }
 
-  // AI를 쓸 수 없을 때: 브라우저에서 같은 엔진으로 만든 안내
   function renderFallback(pr, message) {
     const out = $("#ai-result");
     const t = today();
@@ -1441,7 +1463,6 @@
     const tips = new Map((a.tips || []).map(x => [x.programId, x.text]));
     const nameOf = id => byId.get(id)?.name || findProgram(id)?.name || "지원 공고";
     const notes = (title, values) => values?.length ? `<h4>${title}</h4><ul>${values.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
-    // Result-card building blocks (presentation only; values come from the server response as before)
     const icon = (d) => `<svg class="sfr-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${d}</svg>`;
     const ICON = {
       ok: icon('<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.7 2.7L16.5 9"/>'),
@@ -1641,16 +1662,13 @@
       $(selector).insertAdjacentHTML("beforebegin", '<p><button type="button" class="btn small" data-list-mode></button> <span role="status"></span></p>');
     }
     renderListModes();
-    // 셀렉트 채우기
     $("#ex-cat").innerHTML = `<option value="all">전체 분야</option>` +
       E.ALL_CATS.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
     $("#ex-prov").innerHTML = `<option value="all">전체 기관</option>` +
       PROVIDERS.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
 
-    // 저장된 진단 복원
     const saved = load(K.profile, null);
     if (saved) Object.assign(wiz, saved);
-    // Keep previous answers, but always open at the first question.
     wiz.step = 0;
 
     $("#wiz-next").closest(".actions").insertAdjacentHTML("afterend", '<aside id="sf-live-preview" aria-label="예상 지원사업"></aside>');
@@ -1660,7 +1678,6 @@
     renderWizard();
     if (saved && saved.saved) renderReco();
 
-    // 진단 마법사
     const body = $("#wiz-body");
     const onField = (e) => {
       if (e.target.matches('input[type="radio"]')) wiz[e.target.name] = e.target.value;
@@ -1713,13 +1730,11 @@
       $("#diagnose").scrollIntoView({ behavior: "smooth", block: "start" });
     });
 
-    // 탐색 필터
     $("#ex-q").addEventListener("input", (e) => { exp.q = e.target.value; pages.ex = 1; renderExplore(); });
     $("#ex-cat").addEventListener("change", (e) => { exp.cat = e.target.value; pages.ex = 1; renderExplore(); });
     $("#ex-prov").addEventListener("change", (e) => { exp.prov = e.target.value; pages.ex = 1; renderExplore(); });
     $("#ex-fit").addEventListener("change", (e) => { exp.fit = e.target.checked; pages.ex = 1; renderExplore(); });
 
-    // 캘린더 이동
     $("#cal-prev").addEventListener("click", () => {
       cal.m--; if (cal.m < 0) { cal.m = 11; cal.y--; }
       cal.sel = null; renderCalendar(); animateCalendar(-1);
@@ -1729,7 +1744,6 @@
       cal.sel = null; renderCalendar(); animateCalendar(1);
     });
 
-    // 도움말 아코디언: 한 번에 한 항목만 열기
     const helpButtons = $$("[data-help]");
     helpButtons.forEach((button) => button.addEventListener("click", () => {
       const opening = button.getAttribute("aria-expanded") !== "true";
@@ -1743,7 +1757,6 @@
       });
     }));
 
-    // 포커스 스케일링 슬라이더 키보드·스와이프·리사이즈 제어
     $("#reco-list").addEventListener("keydown", (e) => {
       if (e.key === "ArrowLeft") { e.preventDefault(); stepRecoCarousel(-1); }
       else if (e.key === "ArrowRight") { e.preventDefault(); stepRecoCarousel(1); }
@@ -1763,7 +1776,6 @@
 
     window.addEventListener("resize", () => updateRecoCarousel(false), { passive: true });
 
-    // 공통 클릭 위임
     document.addEventListener("click", (e) => {
       const t = e.target;
       const hit = (sel) => t.closest(sel);
@@ -1899,7 +1911,6 @@
   const notice = document.querySelector('.sf-notice');
   const trigger = notice?.querySelector('summary');
   if (!trigger) return;
-  // 공고 알림은 클릭(또는 키보드)으로만 열립니다. 마우스를 올리는 것만으로는 열리지 않아요.
   document.addEventListener('pointerdown', e => {
     if (!notice.contains(e.target)) notice.open = false;
   });
