@@ -1960,3 +1960,74 @@ html[data-theme="dark"] :is(#reco-wrap, #explore) .card details[open] > summary 
     break-inside: avoid;
   }
 }
+
+/* =====================================================================
+   도움말 누락 스타일 보완 (서류 · 문의처 · 화면 표시 배지 · 데이터 지우기)
+   ===================================================================== */
+/* 질문 아코디언: 항목별 카드 */
+#help .help-q{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+#help .help-item + .help-item{border-top:0}
+#help .help-item h4{margin:0}
+#help .help-trigger{border:1px solid var(--h-line);border-radius:12px;background:var(--h-soft);font-weight:700;padding:15px 16px}
+#help .help-trigger[aria-expanded="true"]{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 8%,var(--h-soft))}
+#help .help-panel .help-answer{border:1px solid color-mix(in srgb,var(--primary) 35%,var(--h-line));border-radius:12px}
+#help .help-deadlines li{background:var(--h-soft)}
+#help .help-dday{background:var(--warn-bg);color:var(--warn)}
+#help .help-dday.is-soon{background:var(--bad-bg);color:var(--bad)}
+html[data-theme="dark"] #help .help-dday{background:#4a3206;color:#fcd38a}
+
+/* 서류: 2열 카드 */
+#help .help-docs{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+#help .help-docs li{display:flex;flex-direction:column;gap:3px;padding:13px 15px;border:1px solid var(--h-line);border-radius:12px;background:var(--h-soft)}
+#help .help-docs strong{font-size:.95rem;color:var(--text)}
+#help .help-docs span,#help .help-docs small{font-size:.8rem;color:var(--muted);line-height:1.45}
+#help .help-docs a{align-self:flex-start;margin-top:4px;font-size:.8rem;font-weight:700;color:var(--primary);text-decoration:none}
+#help .help-docs a:hover{text-decoration:underline}
+#help .help-note{margin:2px 0 0;font-size:.8rem}
+
+/* 용어 칩: 점선 테두리 */
+html body #help .help-term{border-style:dashed;border-radius:999px}
+
+/* 화면 표시 배지 */
+#help .help-badges{margin:0;display:grid;gap:8px}
+#help .help-badges > div{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#help .help-badges dt{margin:0;flex:none}
+#help .help-badges dd{margin:0;font-size:.88rem;color:var(--muted);line-height:1.5;flex:1;min-width:180px}
+#help .help-pill{display:inline-block;min-width:110px;padding:5px 12px;border-radius:999px;text-align:center;font-size:.84rem;font-weight:800}
+#help .help-pill.is-match{background:color-mix(in srgb,var(--primary) 16%,var(--surface));color:var(--primary)}
+#help .help-pill.is-check{background:var(--warn-bg);color:var(--warn)}
+#help .help-pill.is-ok{background:var(--ok-bg);color:var(--ok)}
+#help .help-pill.is-hold{background:var(--surface-2);color:var(--muted);border:1px solid var(--h-line)}
+html[data-theme="dark"] #help .help-pill.is-match{background:#1e2b55;color:#b9c8ff}
+html[data-theme="dark"] #help .help-pill.is-check{background:#4a3206;color:#fcd38a}
+html[data-theme="dark"] #help .help-pill.is-ok{background:#0d3b2c;color:#86e0b5}
+html[data-theme="dark"] #help .help-pill.is-hold{background:#262b38;color:#c3cad8}
+
+/* 기관 문의처 */
+#help .help-contacts{list-style:none;margin:0;padding:0;display:grid}
+#help .help-contacts li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0}
+#help .help-contacts li + li{border-top:1px solid var(--h-line)}
+#help .help-contacts li > div{min-width:0;font-weight:700;font-size:.92rem;color:var(--text)}
+#help .help-contacts small{display:block;margin-top:2px;font-weight:500;font-size:.78rem;color:var(--muted)}
+#help .help-contacts a{flex:none;font-weight:800;font-size:.92rem;color:var(--primary);text-decoration:none;font-variant-numeric:tabular-nums}
+#help .help-contacts a:hover{text-decoration:underline}
+html[data-theme="dark"] #help :is(.help-contacts a,.help-docs a,.help-guide a){color:#8fb0ff}
+
+/* 내 진단 상태: 진행 막대 */
+#help .help-progress{height:6px;border-radius:999px;background:var(--surface);border:1px solid var(--h-line);overflow:hidden}
+#help .help-progress span{display:block;height:100%;background:var(--primary);border-radius:inherit;transition:width .4s var(--ease)}
+#help .help-card p{margin:0}
+#help .help-card .btn.primary{justify-self:start}
+
+/* 데이터 지우기 버튼 (위험 동작) */
+html body #help .help-clear{justify-self:start;color:var(--bad)!important;background:var(--bad-bg)!important;border:1px solid color-mix(in srgb,var(--bad) 45%,transparent)!important;font-weight:800}
+html[data-theme="dark"] body #help .help-clear{color:#ffb4c0!important;background:#3a1620!important;border-color:#743544!important}
+html body #help .help-clear:hover{filter:brightness(1.08)}
+
+/* 내 지원: 서류 준비 게이지 차오름 */
+.progress .pct-label,.progress .pct-num{position:static;display:inline;inset:auto}
+.progress .pct-num{font-variant-numeric:tabular-nums}
+
+/* 내 지원: 다시 그릴 때 기존 카드·체크 표시 애니메이션 재생 금지 (흔들림 방지) */
+#mine-list > .track.is-static{animation:none}
+#mine-list > .track.is-static .doc:not(.just-toggled) input:checked + .tick::after{animation:none}
