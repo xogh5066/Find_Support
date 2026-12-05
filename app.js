@@ -842,6 +842,17 @@
   }
   $("#mine-filter").addEventListener("change", applyMineFilter);
 
+  /* 서류 준비 게이지: 이전 값(처음엔 0)에서 새 값까지 차오르는 애니메이션 */
+  const minePct = new Map();
+  let lastToggledDoc = "";
+  const gaugeObserver = "IntersectionObserver" in window ? new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      gaugeObserver.unobserve(entry.target);
+      fillGauge(entry.target);
+    });
+  }, { threshold: 0.4 }) : null;
+
   function renderMine() {
     const f = favs();
     const ids = Object.keys(f).filter((id) => findProgram(id));
@@ -864,6 +875,13 @@
       return;
     }
     const c = checksStore();
+    // 다시 그릴 때 기존 카드는 등장 애니메이션을 생략해 흔들림을 막는다
+    const prevIds = new Set([...list.querySelectorAll("[data-mine-card]")].map((el) => el.dataset.mineCard));
+    const active = list.contains(document.activeElement) ? document.activeElement : null;
+    const focusKey = active && ["data-doc", "data-idx", "data-stage", "data-cmp", "data-ack"]
+      .filter((a) => active.hasAttribute(a)).map((a) => `[${a}="${CSS.escape(active.getAttribute(a))}"]`).join("");
+    const toggled = lastToggledDoc;
+    lastToggledDoc = "";
     list.innerHTML = ids.map((id, i) => {
       const p = findProgram(id);
       const fav = f[id];
@@ -872,7 +890,7 @@
       const pct = E.progress(done, p.docs.length);
       const changed = E.changedSince(fav, p);
       return `
-        <article tabindex="-1" data-mine-card="${esc(id)}" data-mine-category="${mineCategory(p,fav)}" class="track ${changed ? "changed" : ""}" data-result-stage="${esc(fav.stage || "")}" style="--i:${i}">
+        <article tabindex="-1" data-mine-card="${esc(id)}" data-mine-category="${mineCategory(p,fav)}" class="track ${changed ? "changed" : ""} ${prevIds.has(id) ? "is-static" : ""}" data-result-stage="${esc(fav.stage || "")}" style="--i:${i}">
           <div class="track-head">
             <div>
               <span class="org">${esc(p.provider)} · ${esc(p.org)}</span>
@@ -890,7 +908,7 @@
               ${["준비 중", "신청 완료", "결과대기", "선정", "탈락"].map((s) => `<option ${s === fav.stage ? "selected" : ""}>${esc(s)}</option>`).join("")}
             </select>
           </label>
-          <div class="progress"><div class="bar" style="width:${pct}%"></div><span>서류 준비 ${pct}%</span></div>
+          <div class="progress" data-progress-id="${esc(id)}" data-pct="${pct}" role="progressbar" aria-label="서류 준비" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><div class="bar" style="width:${minePct.get(id) ?? 0}%"></div><span><span class="pct-label">서류 준비 <span class="pct-num">${minePct.get(id) ?? 0}</span>%</span></span></div>
           <p class="mine-doc-count">서류 ${done}/${p.docs.length} 완료${p.docs.length ? ` · ${p.docs.length-done}개 남음` : ' · 등록된 서류 안내 없음'}</p>
           </div>
           <details class="mine-docs" ${openDocs.has(id) ? "open" : ""}><summary>서류 준비 계속하기</summary>
@@ -901,7 +919,7 @@
           <ul class="doc-list">
             ${p.docs.map((d, k) => `
               <li>
-                <label class="doc">
+                <label class="doc ${toggled === `${id}:${k}` ? "just-toggled" : ""}">
                   <input type="checkbox" data-doc="${esc(id)}" data-idx="${k}" ${checked[k] ? "checked" : ""}>
                   <span class="tick"></span>
                   <span><b>${esc(d.name)}</b><small>${esc(d.how)}</small></span>
@@ -918,6 +936,38 @@
     }).join("");
     applyMineFilter();
     renderCompare(ids);
+    animateMineProgress();
+    if (focusKey) list.querySelector(focusKey)?.focus({ preventScroll: true });
+  }
+
+  function fillGauge(el) {
+    const id = el.dataset.progressId;
+    const to = Number(el.dataset.pct) || 0;
+    const from = minePct.get(id) ?? 0;
+    minePct.set(id, to);
+    const bar = el.querySelector(".bar");
+    const num = el.querySelector(".pct-num");
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduce || from === to) { bar.style.width = to + "%"; num.textContent = to; return; }
+    const dur = from === 0 ? 900 : 600;
+    bar.style.transitionDuration = dur + "ms";
+    void bar.offsetWidth;
+    bar.style.width = to + "%";
+    const start = performance.now();
+    const ease = (t) => 1 - Math.pow(1 - t, 3);
+    const step = (now) => {
+      if (!num.isConnected) return;
+      const t = Math.min(1, (now - start) / dur);
+      num.textContent = Math.round(from + (to - from) * ease(t));
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  function animateMineProgress() {
+    gaugeObserver?.disconnect();
+    $$("#mine-list .progress[data-progress-id]").forEach((el) => {
+      if (gaugeObserver) gaugeObserver.observe(el); else fillGauge(el);
+    });
   }
 
   function renderCompare(ids) {
@@ -1163,6 +1213,7 @@
     c[id][idx] = checked;
     store(K.check, c);
     if (c[id].every(Boolean)) toast("🎉 모든 서류를 준비했어요!");
+    lastToggledDoc = `${id}:${idx}`;
     renderMine();
   }
 
@@ -1299,6 +1350,7 @@
     const left = saved.reduce((n, p) => n + p.docs.filter((_, i) => !c[p.id]?.[i]).length, 0);
     const near = saved.map((p) => E.deadlineLeft(p, t)).filter((l) => l != null && l >= 0).sort((a, b) => a - b)[0];
     box.innerHTML = `<p class="help-status-line ${done ? "is-done" : ""}">${done ? "맞춤 진단 완료" : "아직 맞춤 진단을 하지 않았어요"}</p>
+      <div class="help-progress" role="presentation"><span style="width:${done ? 100 : 0}%"></span></div>
       <ul class="help-stats"><li><b>${saved.length}</b>저장 공고</li><li><b>${left}</b>남은 서류</li><li><b>${near == null ? "-" : dl(near)}</b>다음 마감</li></ul>
       <a class="btn small primary" href="#diagnose">${done ? "진단 다시 보기" : "진단 시작하기"}</a>`;
     $$("#help .help-trigger[aria-expanded='true']").forEach((trigger) => {
