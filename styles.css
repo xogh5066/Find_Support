@@ -1738,3 +1738,225 @@ html[data-theme="dark"] .sf-confirm-desc{color:#b3bccb}
   max-height: 4.5em;
   cursor: help;
 }
+
+/* =====================================================================
+   추가 보강 레이어: 접근성 · 반응형 · 상태 피드백 · 인쇄 대응
+   ===================================================================== */
+
+/* 1. 카드 및 리스트 상단 '선택 비교' 체크박스 터치 영역 및 시각적 일관성 강화 */
+.card-top .cmp,
+.track-actions .cmp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+  user-select: none;
+}
+
+.card-top .cmp:hover,
+.track-actions .cmp:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.card-top .cmp:has(input:checked),
+.track-actions .cmp:has(input:checked) {
+  background: var(--g-accent-soft, #e9f1ff);
+  border-color: var(--primary);
+  color: var(--g-accent-ink, #1748a0);
+  font-weight: 700;
+}
+
+.card-top .cmp input[type="checkbox"],
+.track-actions .cmp input[type="checkbox"] {
+  accent-color: var(--primary);
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  cursor: pointer;
+}
+
+/* 2. 카드 상세 펼침(<details>) 내부 콘텐츠 가독성 및 간격 통일 */
+:is(#reco-wrap, #explore) .card details[open] > summary {
+  background: var(--g-accent-soft, #e9f1ff);
+  border-color: var(--primary);
+  color: var(--g-accent-ink, #1748a0);
+}
+
+:is(#reco-wrap, #explore) .card details > .detail {
+  margin-top: 10px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 0.87rem;
+  line-height: 1.55;
+}
+
+:is(#reco-wrap, #explore) .card details > .detail h4:first-child {
+  margin-top: 0;
+}
+
+/* 3. 비교하기 다이얼로그(#sf-compare-dialog) 내부 배지 및 스크롤 가독성 보완 */
+#sf-compare-dialog .sf-dialog-head {
+  background: var(--surface);
+  flex-shrink: 0;
+}
+
+#sf-compare-body .compare-cell-clamp {
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+#sf-compare-body .compare-cell-clamp.is-expanded {
+  display: block;
+  -webkit-line-clamp: unset;
+  max-height: none;
+  overflow: visible;
+}
+
+/* 4. 탐색 필터 영역(#explore .filters) 초기화 버튼 및 모바일 정렬 보완 */
+#explore .filters .btn.ghost-btn {
+  min-height: 44px;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+@media (max-width: 720px) {
+  #explore .filters {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  #explore .filters .check {
+    padding: 6px 4px;
+  }
+
+  #explore .filters .btn.ghost-btn {
+    width: 100%;
+  }
+}
+
+/* 5. AI 상담 패널(#ai) 및 결과 모달(#sf-ai-dialog) 버튼·상태 가독성 보강 */
+#ai .memo-box textarea {
+  min-height: 108px;
+  line-height: 1.6;
+}
+
+#ai .memo-actions .muted {
+  font-variant-numeric: tabular-nums;
+}
+
+#sf-ai-dialog {
+  width: min(760px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+#sf-ai-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+#sf-ai-dialog::backdrop {
+  background: rgba(9, 17, 31, 0.62);
+  backdrop-filter: blur(4px);
+}
+
+#sf-ai-dialog .sf-dialog-head {
+  background: var(--r-card, var(--surface));
+  border-bottom: 1px solid var(--r-line, var(--border));
+}
+
+#sf-ai-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px clamp(16px, 4vw, 26px) 24px;
+}
+
+/* 6. 다크모드 세부 대비(Contrast) 보정 */
+html[data-theme="dark"] .card-top .cmp,
+html[data-theme="dark"] .track-actions .cmp {
+  background: #252a34;
+  border-color: #464e5e;
+  color: #e6ebf5;
+}
+
+html[data-theme="dark"] .card-top .cmp:has(input:checked),
+html[data-theme="dark"] .track-actions .cmp:has(input:checked) {
+  background: #1f3354;
+  border-color: #7ea6f0;
+  color: #dce9ff;
+}
+
+html[data-theme="dark"] :is(#reco-wrap, #explore) .card details > .detail {
+  background: #20242c;
+  border-color: #3c4352;
+}
+
+html[data-theme="dark"] :is(#reco-wrap, #explore) .card details[open] > summary {
+  background: #223556;
+  border-color: #7ea6f0;
+  color: #e3eeff;
+}
+
+/* 7. 플로팅 알림 버튼(.sf-notice) 및 테마 토글(#sf-theme-toggle) 겹침 방지 */
+@media (max-width: 480px) {
+  .sf-notice {
+    right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .sf-notice > summary {
+    padding: 10px 14px;
+    font-size: 0.88rem;
+  }
+
+  .sf-notice-popup {
+    width: calc(100vw - 24px);
+    right: 0;
+  }
+}
+
+/* 8. 인쇄(Print) 최적화: 지원사업 상세·체크리스트 인쇄 시 불필요한 UI 숨김 */
+@media print {
+  #sf-theme-toggle,
+  .tabbar,
+  .hero .sf-start,
+  .hero .sf-start-hint,
+  .sf-notice,
+  .toast,
+  .sf-shortcuts,
+  .survey,
+  .card-foot,
+  .cal-item-actions,
+  .track-actions {
+    display: none !important;
+  }
+
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  .panel,
+  .card,
+  .track {
+    box-shadow: none !important;
+    border: 1px solid #ccc !important;
+    break-inside: avoid;
+  }
+}
