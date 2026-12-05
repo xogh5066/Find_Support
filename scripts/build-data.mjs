@@ -140,6 +140,25 @@ function providerOf(org) {
   return "민간기관";
 }
 
+// 카드 상단 표시용 지원 금액 요약 (원본은 benefitDetail에 보존)
+function summarizeAmount(rawText) {
+  if (!rawText) return "공고 원문 확인";
+  const clean = String(rawText)
+    .replace(/[○ㅇ◦●•\-*·]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  const moneyMatch = clean.match(
+    /((?:최대|연|월|총|약)?\s*\d[\d,.]*\s*(?:만\s*원|억\s*원|천\s*원|원|%)(?:\s*(?:이내|한도|지원|지급|감면|할인))?)/
+  );
+  if (moneyMatch) {
+    return moneyMatch[1].trim();
+  }
+
+  const firstSentence = clean.split(/[.。]\s*/)[0];
+  return firstSentence.length > 35 ? firstSentence.slice(0, 35) + "…" : firstSentence;
+}
+
 // 엔진이 요구하는 전체 필드 기본값 (자격 규칙은 원문 검수 전까지 비워 둔다)
 function baseProgram() {
   return {
@@ -217,13 +236,15 @@ function welfareToProgram(list, detail) {
   const category = inferCategory(`${name} ${summary}`);
   if (!name || !category) return null;
   const { start, end } = parsePeriod(pick(detail, DETAIL_KEYS.period));
+  const rawAmount = pick(detail, DETAIL_KEYS.amount) || summary;
   return {
     id: `welfare-${list.servId}`,
     name,
     category,
     provider: "중앙정부",
     org: list.jurMnofNm || list.jurOrgNm || "",
-    amount: pick(detail, DETAIL_KEYS.amount) || summary || "공고 원문 확인",
+    amount: summarizeAmount(rawAmount),
+    benefitDetail: rawAmount || "",
     ...baseProgram(),
     statuses: inferStatuses(`${name} ${summary}`).length ? inferStatuses(`${name} ${summary}`) : null,
     applyStart: start,
@@ -317,6 +338,7 @@ async function importScholarshipCsv(file) {
     if (!name) { skipped++; return; }
     if (/대출/.test(name)) { skipped++; return; } // 대출 상품은 장학금 서비스 범위 밖
     const target = get("target");
+    const rawAmount = get("amount");
     const { start, end } = parsePeriod(get("period"));
     const statuses = inferStatuses(target);
     items.push({
@@ -325,7 +347,8 @@ async function importScholarshipCsv(file) {
       category: "장학금",
       provider: providerOf(org),
       org,
-      amount: get("amount") || "공고 원문 확인",
+      amount: summarizeAmount(rawAmount),
+      benefitDetail: rawAmount || "",
       ...baseProgram(),
       statuses: statuses.length ? statuses : null,
       applyStart: start,
