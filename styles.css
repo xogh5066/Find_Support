@@ -2031,3 +2031,11 @@ html body #help .help-clear:hover{filter:brightness(1.08)}
 /* 내 지원: 다시 그릴 때 기존 카드·체크 표시 애니메이션 재생 금지 (흔들림 방지) */
 #mine-list > .track.is-static{animation:none}
 #mine-list > .track.is-static .doc:not(.just-toggled) input:checked + .tick::after{animation:none}
+
+/* Align saved-card sections across each visual row. */
+#mine-list .track-top { min-width: 0; }
+#mine-list .track-top .change-note { margin-top: 8px; }
+@supports (grid-template-rows: subgrid) {
+  #mine-list > .track { grid-row: span 4; grid-template-rows: subgrid; }
+  #mine-list > .track > .track-status { align-content: start; align-self: stretch; }
+}
