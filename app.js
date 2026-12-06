@@ -891,6 +891,7 @@
       const changed = E.changedSince(fav, p);
       return `
         <article tabindex="-1" data-mine-card="${esc(id)}" data-mine-category="${mineCategory(p,fav)}" class="track ${changed ? "changed" : ""} ${prevIds.has(id) ? "is-static" : ""}" data-result-stage="${esc(fav.stage || "")}" style="--i:${i}">
+          <div class="track-top">
           <div class="track-head">
             <div>
               <span class="org">${esc(p.provider)} · ${esc(p.org)}</span>
@@ -899,6 +900,7 @@
           </div>
           ${changed ? `<div class="change-note">🔄 공고 정보가 ${esc(p.updatedAt)}에 바뀌었어요. 조건을 다시 확인하세요.
             <button type="button" class="btn small" data-ack="${esc(id)}">확인함</button></div>` : ""}
+          </div>
           <div class="track-status">
           <div class="deadline-note">${p.applyEnd ? `마감 ${esc(p.applyEnd)}` : "상시 모집"}</div>
 
