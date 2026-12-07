@@ -696,7 +696,7 @@
           <div class="sf-carousel-track" id="reco-track">
             ${slidesData.map((x, i) => `
               <div class="sf-carousel-slide" role="group" aria-roledescription="slide">
-                ${cardHTML(x.p, x.r, i)}
+                ${cardHTML(x.p, x.r, i, true)}
               </div>`).join("")}
           </div>
         </div>
@@ -712,7 +712,14 @@
   }
 
   /* ---------- 카드 ---------- */
-  function cardHTML(p, r, i) {
+  function cardHTML(p, r, i, isDiagnosis = false) {
+    const publicNotice = /^(lh|bokjiro|gov24)-/.test(p.id);
+    const regionLabel = p.id.startsWith("lh-") ? "공급 지역" : "서비스 지역";
+    const places = p.locations || [];
+    const selectedRegion = getProfile()?.region;
+    const regionText = places.includes("전국") ? "전국" : places.includes(selectedRegion)
+      ? [selectedRegion, ...(E.discoveryDistricts(p)[selectedRegion] || []).filter(d => (DISTRICTS[selectedRegion] || []).includes(d))].join(" · ")
+      : "공고 원문 확인";
     const pr = getProfile();
     const t = today();
     const phase = E.getPhase(p, t);
@@ -753,7 +760,7 @@
           ${r?.partialMatch ? '<span class="badge warn">남은 조건 확인 필요</span>' : p.needsReview ? '<span class="badge warn">원문 확인 필요</span>' : ""}
         </div>
         <div class="amount">💰 ${esc(p.amount)}</div>
-        ${/^(lh|bokjiro|gov24)-/.test(p.id) ? `<div class="period">${p.id.startsWith("lh-") ? "공급 지역" : "서비스 참고 지역"}: ${esc(p.locationLabel || p.locations?.join(", ") || "원문 확인")} · 거주 자격은 원문 확인</div>` : ""}
+        ${isDiagnosis && publicNotice ? `<div class="period">${regionLabel}: ${esc(regionText)}</div>` : publicNotice ? `<div class="period">${p.id.startsWith("lh-") ? "공급 지역" : "서비스 참고 지역"}: ${esc(p.locationLabel || p.locations?.join(", ") || "원문 확인")} · 거주 자격은 원문 확인</div>` : ""}
         <div class="period">📅 ${p.id.startsWith("lh-") ? `공고 기간 ${esc(p.applyStart || "미확인")} ~ ${esc(p.applyEnd || "미확인")} · 실제 접수 일정은 원문 확인` : `${esc(p.applyStart || "시작일 미확인")} ~ ${esc(p.applyEnd || (p.recurring ? "상시" : "마감일 미확인"))}${p.recurring ? " · 반복 모집" : ""}`}</div>
         ${r && pr ? `<p class="reason">💡 ${esc(r.reason)}</p>` : ""}
         <details>
@@ -761,6 +768,7 @@
           <div class="detail">
             ${(() => {
               if (!/^(lh|bokjiro|gov24)-/.test(p.id)) return r ? `<h4>대상 조건</h4><ul class="checks">${checks}</ul>` : "";
+              if (isDiagnosis) return `<h4>대상 조건</h4>${r ? `<ul class="checks">${checks}</ul>` : ""}<p>신청자 거주 요건은 공식 공고에서 확인해 주세요.</p>`;
               const areas = [...new Set(Object.values(E.discoveryDistricts(p)).flat())];
               const location = p.locationLabel || p.locations?.filter(x => x !== "전국").join(", ");
               const label = p.id.startsWith("lh-") ? "공급 지역" : "서비스 참고 지역";
