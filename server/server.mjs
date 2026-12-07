@@ -48,14 +48,13 @@ async function getAllPrograms(forceRefresh = false) {
     getLhPrograms(forceRefresh)
   ]);
 
-  const seenTitles = new Set();
+  const seenIds = new Set();
   const merged = [];
 
   // [2-2. 수정] ...lh.programs를 배열에 추가하고 정규식에 'LH주거' 포함
   for (const item of [...lh.programs, ...bokjiro.programs, ...gov24.programs]) {
-    const cleanTitle = item.name.replace(/^\[(실시간|복지로|LH주거|샘플)\]\s*/, '').replace(/\s+/g, '');
-    if (seenTitles.has(cleanTitle)) continue;
-    seenTitles.add(cleanTitle);
+    if (seenIds.has(item.id)) continue;
+    seenIds.add(item.id);
     merged.push(enrichRegion(item,regionCall));
   }
 
