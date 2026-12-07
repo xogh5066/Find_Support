@@ -95,7 +95,7 @@ export async function getLhPrograms(forceRefresh = false) {
   try {
     // 공고중(PAN_SS=공고중)인 행복주택·전세임대 등 최신 모집공고 10건 조회
     const pages = await Promise.allSettled([1, 2, 3, 4].map(async page => {
-      const url = `${LH_NOTICE_URL}?serviceKey=${encodeURIComponent(apiKey)}&PG_SZ=10&PAGE=${page}&PAN_SS=${encodeURIComponent('공고중')}&_type=json`;
+      const url = `${LH_NOTICE_URL}?serviceKey=${encodeURIComponent(apiKey)}&PG_SZ=30&PAGE=${page}&PAN_SS=${encodeURIComponent('공고중')}&_type=json`;
       const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
       if (!res.ok) return [];
       const body = await res.json();
