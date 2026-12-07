@@ -1,4 +1,4 @@
-import { enrichRegion } from './region-review.mjs';
+import { enrichRegion, reviewSelectedRegion } from './region-review.mjs';
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { advise, sanitize, studioCall } from './advisor.mjs';
@@ -40,7 +40,7 @@ try {
 } catch {}
 
 // LH + 보조금24 + 복지로(중앙부처·지자체) + 기본 샘플 데이터를 중복 없이 병합
-async function getAllPrograms(forceRefresh = false) {
+async function getAllPrograms(forceRefresh = false, rawById) {
   // [2-1. 수정] Promise.all 배열에 getLhPrograms(forceRefresh) 추가
   const [gov24, bokjiro, lh] = await Promise.all([
     getGov24Programs(forceRefresh),
@@ -55,7 +55,8 @@ async function getAllPrograms(forceRefresh = false) {
   for (const item of [...lh.programs, ...bokjiro.programs, ...gov24.programs]) {
     if (seenIds.has(item.id)) continue;
     seenIds.add(item.id);
-    merged.push(enrichRegion(item,regionCall));
+    rawById?.set(item.id,item);
+    merged.push(enrichRegion(item));
   }
 
   // [2-3. 수정] 반환값에 lhCount 및 전체 liveCount 합산 반영
@@ -135,13 +136,18 @@ http.createServer(async (req, res) => {
       }
       if (!input.memos && !input.profile.need) return json(res, 400, { error: 'input' });
 
-      const data = await getAllPrograms();
+      const rawById = new Map();
+      const data = await getAllPrograms(false, rawById);
       const programs = data.programs.filter(p => {
         const demo = p.dataKind === 'demo' || (p.dataKind == null && /^\[샘플\]/.test(p.name || ''));
         return demo === (dataMode === 'demo');
       });
       if (!programs.length) return json(res, 200, { dataMode, noPrograms: true });
-      const result = await advise(input, primary, verifier, undefined, programs);
+      const result = await advise(input, primary, verifier, undefined, programs, dataMode === "live" && regionCall ? async selected => {
+        const items = selected.map(p=>rawById.get(p.id)).filter(Boolean);
+        await Promise.all(items.map(item=>reviewSelectedRegion(item,input.profile,regionCall)));
+        return items.map(enrichRegion);
+      } : undefined);
       return json(res, 200, { ...result, dataMode });
     } catch {
       console.warn('[advisor] advice_failed');
