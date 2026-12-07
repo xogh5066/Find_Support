@@ -198,20 +198,23 @@ export async function getPrograms(forceRefresh = false) {
   }
 
   const todayStr = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
-  const keywords = ['장학', '월세', '전세', '보증금', '청년', '긴급'];
+  const keywords = ['장학', '월세', '전세', '보증금', '청년', '긴급', '생활비', '교통비', '통학'];
   
   try {
-    const listResponses = await Promise.all(
-      keywords.flatMap(kw => [1, 2, 3].map(async page => {
+    // 지역명 검색은 공고명에 지역을 명시한 공고를 보완한다 (거주 자격 아님).
+    const regionalTerms = Object.keys(engine.DISTRICTS);
+    const queries = [...keywords.flatMap(kw => [1, 2, 3].map(page => [kw,page])), ...regionalTerms.map(kw => [kw,1])];
+    const listResponses = [];
+    const lookup = async ([kw,page]) => {
         try {
-        const url = `${GOV24_BASE_URL}/serviceList?serviceKey=${encodeURIComponent(apiKey)}&page=${page}&perPage=12&cond%5B%EC%84%9C%EB%B9%84%EC%8A%A4%EB%AA%85%3A%3ALIKE%5D=${encodeURIComponent(kw)}`;
+        const url = `${GOV24_BASE_URL}/serviceList?serviceKey=${encodeURIComponent(apiKey)}&page=${page}&perPage=40&cond%5B%EC%84%9C%EB%B9%84%EC%8A%A4%EB%AA%85%3A%3ALIKE%5D=${encodeURIComponent(kw)}`;
         const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
         if (!res.ok) return [];
         const body = await res.json();
         return Array.isArray(body?.data) ? body.data : [];
         } catch { return []; }
-      }))
-    );
+    };
+    for (let i=0; i<queries.length; i+=12) listResponses.push(...await Promise.all(queries.slice(i,i+12).map(lookup)));
 
     // 중복 서비스ID 제거 후 최대 24건 상세 조회
     const uniqueMap = new Map();
