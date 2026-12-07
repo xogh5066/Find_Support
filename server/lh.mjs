@@ -94,20 +94,20 @@ export async function getLhPrograms(forceRefresh = false) {
 
   try {
     // 공고중(PAN_SS=공고중)인 행복주택·전세임대 등 최신 모집공고 10건 조회
-    const url = `${LH_NOTICE_URL}?serviceKey=${encodeURIComponent(apiKey)}&PG_SZ=10&PAGE=1&PAN_SS=${encodeURIComponent('공고중')}&_type=json`;
-    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
-    if (!res.ok) return cache;
-
-    const body = await res.json();
-    // LH API 응답 구조에서 실제 공고 배열 추출
-    const listBlock = Array.isArray(body) ? body.find((x) => Array.isArray(x?.dsList)) : null;
-    const rows = listBlock?.dsList || body?.response?.body?.items?.item || [];
-    const normalized = (Array.isArray(rows) ? rows : [rows])
-      .filter((r) => r && r.PAN_NM)
-      .map((r) => normalizeLhItem(r, todayStr));
-
+    const pages = await Promise.allSettled([1, 2, 3, 4].map(async page => {
+      const url = `${LH_NOTICE_URL}?serviceKey=${encodeURIComponent(apiKey)}&PG_SZ=10&PAGE=${page}&PAN_SS=${encodeURIComponent('공고중')}&_type=json`;
+      const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+      if (!res.ok) return [];
+      const body = await res.json();
+      const block = Array.isArray(body) ? body.find(x => Array.isArray(x?.dsList)) : null;
+      const rows = block?.dsList || body?.response?.body?.items?.item || [];
+      return Array.isArray(rows) ? rows : [rows];
+    }));
+    const rows = pages.flatMap(p => p.status === 'fulfilled' ? p.value : []);
+    const normalized = rows.filter(r => r?.PAN_NM && r.PAN_ID).map(r => normalizeLhItem(r, todayStr));
+    const distinct = [...new Map(normalized.map(p => [p.id, p])).values()];
     if (normalized.length > 0) {
-      cache = { fetchedAt: now, programs: normalized, count: normalized.length };
+      cache = { fetchedAt: now, programs: distinct, count: distinct.length };
     }
     return cache;
   } catch (err) {
