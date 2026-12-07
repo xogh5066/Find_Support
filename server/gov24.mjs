@@ -202,13 +202,15 @@ export async function getPrograms(forceRefresh = false) {
   
   try {
     const listResponses = await Promise.all(
-      keywords.map(async (kw) => {
-        const url = `${GOV24_BASE_URL}/serviceList?serviceKey=${encodeURIComponent(apiKey)}&page=1&perPage=8&cond%5B%EC%84%9C%EB%B9%84%EC%8A%A4%EB%AA%85%3A%3ALIKE%5D=${encodeURIComponent(kw)}`;
+      keywords.flatMap(kw => [1, 2, 3].map(async page => {
+        try {
+        const url = `${GOV24_BASE_URL}/serviceList?serviceKey=${encodeURIComponent(apiKey)}&page=${page}&perPage=12&cond%5B%EC%84%9C%EB%B9%84%EC%8A%A4%EB%AA%85%3A%3ALIKE%5D=${encodeURIComponent(kw)}`;
         const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
         if (!res.ok) return [];
         const body = await res.json();
         return Array.isArray(body?.data) ? body.data : [];
-      })
+        } catch { return []; }
+      }))
     );
 
     // 중복 서비스ID 제거 후 최대 24건 상세 조회
@@ -219,13 +221,14 @@ export async function getPrograms(forceRefresh = false) {
         if (id && !uniqueMap.has(id)) uniqueMap.set(id, row);
       }
     }
-    const targets = [...uniqueMap.values()].slice(0, 24);
+    const targets = [...uniqueMap.values()];
+    if (!targets.length && cache.liveCount) return cache;
     const details = await Promise.all(
-      targets.map((item) => fetchDetail(apiKey, String(item['서비스ID'])))
+      targets.slice(0, 24).map((item) => fetchDetail(apiKey, String(item['서비스ID'])))
     );
 
     const livePrograms = targets.map((item, idx) =>
-      normalizeGov24Item(item, details[idx], todayStr)
+      normalizeGov24Item(item, details[idx] || {}, todayStr)
     );
 
     // 실시간 공공데이터를 상단에 배치하고 기존 샘플(교내·민간재단 등)을 하단에 병합
