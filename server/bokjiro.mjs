@@ -195,15 +195,15 @@ export async function getBokjiroPrograms(forceRefresh = false) {
   }
 
   const todayStr = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
-  const keywords = ['긴급', '청년', '주거', '월세'];
+  const keywords = ['긴급', '청년', '주거', '월세', '장학', '생활비', '교통비'];
 
   try {
     // 중앙부처 & 지자체 목록 병렬 호출
     const tasks = keywords.flatMap(kw => [1, 2, 3].flatMap(page => [
-      fetch(`${NATIONAL_BASE_URL}/NationalWelfarelistV001?serviceKey=${encodeURIComponent(apiKey)}&callTp=L&pageNo=${page}&numOfRows=10&srchKeyCode=003&searchWrd=${encodeURIComponent(kw)}`, { signal: AbortSignal.timeout(8000) })
+      fetch(`${NATIONAL_BASE_URL}/NationalWelfarelistV001?serviceKey=${encodeURIComponent(apiKey)}&callTp=L&pageNo=${page}&numOfRows=30&srchKeyCode=003&searchWrd=${encodeURIComponent(kw)}`, { signal: AbortSignal.timeout(8000) })
         .then(async (r) => ({ scope: 'national', xml: r.ok ? await r.text() : '' }))
         .catch(() => ({ scope: 'national', xml: '' })),
-      fetch(`${LOCAL_BASE_URL}/LcgvWelfarelist?serviceKey=${encodeURIComponent(apiKey)}&pageNo=${page}&numOfRows=10&srchKeyCode=003&searchWrd=${encodeURIComponent(kw)}`, { signal: AbortSignal.timeout(8000) })
+      fetch(`${LOCAL_BASE_URL}/LcgvWelfarelist?serviceKey=${encodeURIComponent(apiKey)}&pageNo=${page}&numOfRows=30&srchKeyCode=003&searchWrd=${encodeURIComponent(kw)}`, { signal: AbortSignal.timeout(8000) })
         .then(async (r) => ({ scope: 'local', xml: r.ok ? await r.text() : '' }))
         .catch(() => ({ scope: 'local', xml: '' }))
     ]));
