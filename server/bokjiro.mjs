@@ -199,14 +199,14 @@ export async function getBokjiroPrograms(forceRefresh = false) {
 
   try {
     // 중앙부처 & 지자체 목록 병렬 호출
-    const tasks = keywords.flatMap((kw) => [
-      fetch(`${NATIONAL_BASE_URL}/NationalWelfarelistV001?serviceKey=${encodeURIComponent(apiKey)}&callTp=L&pageNo=1&numOfRows=5&srchKeyCode=003&searchWrd=${encodeURIComponent(kw)}`, { signal: AbortSignal.timeout(8000) })
+    const tasks = keywords.flatMap(kw => [1, 2, 3].flatMap(page => [
+      fetch(`${NATIONAL_BASE_URL}/NationalWelfarelistV001?serviceKey=${encodeURIComponent(apiKey)}&callTp=L&pageNo=${page}&numOfRows=10&srchKeyCode=003&searchWrd=${encodeURIComponent(kw)}`, { signal: AbortSignal.timeout(8000) })
         .then(async (r) => ({ scope: 'national', xml: r.ok ? await r.text() : '' }))
         .catch(() => ({ scope: 'national', xml: '' })),
-      fetch(`${LOCAL_BASE_URL}/LcgvWelfarelist?serviceKey=${encodeURIComponent(apiKey)}&pageNo=1&numOfRows=5&srchKeyCode=003&searchWrd=${encodeURIComponent(kw)}`, { signal: AbortSignal.timeout(8000) })
+      fetch(`${LOCAL_BASE_URL}/LcgvWelfarelist?serviceKey=${encodeURIComponent(apiKey)}&pageNo=${page}&numOfRows=10&srchKeyCode=003&searchWrd=${encodeURIComponent(kw)}`, { signal: AbortSignal.timeout(8000) })
         .then(async (r) => ({ scope: 'local', xml: r.ok ? await r.text() : '' }))
         .catch(() => ({ scope: 'local', xml: '' }))
-    ]);
+    ]));
 
     const responses = await Promise.all(tasks);
     const uniqueItems = new Map();
@@ -222,11 +222,12 @@ export async function getBokjiroPrograms(forceRefresh = false) {
       }
     }
 
-    const targets = [...uniqueItems.values()].slice(0, 20);
+    const targets = [...uniqueItems.values()];
+    const detailTargets = [...targets.filter(t => t.scope === 'local').slice(0, 12), ...targets.filter(t => t.scope === 'national').slice(0, 8)];
 
     // 상세 정보(선정기준, 지원대상, 구비서류) 병렬 조회
     const details = await Promise.all(
-      targets.map(({ scope, servId }) => {
+      detailTargets.map(({ scope, servId }) => {
         const detailUrl = scope === 'national'
           ? `${NATIONAL_BASE_URL}/NationalWelfaredetailedV001?serviceKey=${encodeURIComponent(apiKey)}&callTp=D&servId=${encodeURIComponent(servId)}`
           : `${LOCAL_BASE_URL}/LcgvWelfaredetailed?serviceKey=${encodeURIComponent(apiKey)}&servId=${encodeURIComponent(servId)}`;
@@ -234,8 +235,9 @@ export async function getBokjiroPrograms(forceRefresh = false) {
       })
     );
 
-    const programs = targets.map((t, idx) =>
-      normalizeBokjiroItem(t.itemXml, details[idx], t.scope, todayStr)
+    const detailByItem = new Map(detailTargets.map((t, i) => [t, details[i]]));
+    const programs = targets.map(t =>
+      normalizeBokjiroItem(t.itemXml, detailByItem.get(t) || '', t.scope, todayStr)
     );
 
     const nationalCount = programs.filter((p) => p.id.startsWith('bokjiro-national-')).length;
