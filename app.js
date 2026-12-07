@@ -613,7 +613,7 @@
     });
 
     const counter = $("#reco-counter");
-    if (counter) counter.textContent = `Slide ${recoCarousel.index + 1} of ${total}`;
+    if (counter) counter.textContent = `${recoCarousel.index + 1} / ${total}건`;
   }
 
   function stepRecoCarousel(delta) {
@@ -653,15 +653,17 @@
     if (!pr) return;
 
     const t = today();
-    const items = E.rank(
+    const ranked = E.rank(
       listingPrograms()
         .filter((p) => pr.cats.includes(p.category) && E.matchesDiscoveryLocation(p, pr))
         .map((p) => ({ p, r: E.evaluate(p, pr, t) })),
       pr
     );
 
-    const match = items.filter((x) => x.r.verdict === "match" && x.r.phase !== "closed").length;
-    $("#reco-summary").textContent = `${listModeLabel()} · 가능성 높음 ${match}건 · 전체 ${items.length}건`;
+    const eligible = ranked.filter(({r}) => r.verdict !== "mismatch" && r.phase !== "closed");
+    const items = eligible.slice(0, 20);
+    const match = items.filter(({r}) => r.verdict === "match").length;
+    $("#reco-summary").textContent = `${listModeLabel()} · 추천 ${items.length}건 / 후보 ${eligible.length}건 · 표시 결과 중 가능성 높음 ${match}건`;
 
     const list = $("#reco-list");
     const pagesNav = $("#reco-pages");
@@ -702,9 +704,6 @@
       </div>
       ${showControls ? `
         <div class="sf-carousel-footer">
-          <div class="sf-carousel-dots" id="reco-dots" role="tablist" aria-label="공고 선택">
-            ${items.map((x, i) => `<button type="button" data-carousel-dot="${i}" role="tab" aria-label="${i + 1}번 공고: ${esc(x.p.name)}"></button>`).join("")}
-          </div>
           <div class="sf-carousel-counter" id="reco-counter" aria-live="polite"></div>
         </div>` : ""}
     `;
