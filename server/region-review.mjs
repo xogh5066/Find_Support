@@ -41,7 +41,13 @@ export function enrichRegion(item,call){
   if(!regionInput)return p;
   const fields=Object.fromEntries(Object.entries(regionInput).filter(([,v])=>typeof v==='string'&&v.trim()).map(([k,v])=>[k,v.trim().slice(0,5000)]));
   const exact=fields['공급 지역']||fields['서비스 참고 지역']||'';
-  const mapped=areas(exact);
+  const explicit=areas(exact);
+  const fallback=Array.isArray(p.locations) && p.locations.length ? p.locations
+    : p.id.startsWith('bokjiro-') && Array.isArray(p.regions) ? p.regions : [];
+  const mapped=explicit.locations.length ? explicit : {
+    locations: fallback.filter(r=>r==='전국' || Object.hasOwn(E.DISTRICTS,r)),
+    locationDistricts: p.locationDistricts || {}
+  };
   const key=createHash('sha256').update(JSON.stringify([p.id,fields])).digest('hex');
   let cached=entries.get(key);if(cached?.until<=Date.now()){entries.delete(key);cached=null;}
   if(call&&!cached&&Object.keys(fields).length&&pending.size<100&&!pending.has(key)){
@@ -49,6 +55,6 @@ export function enrichRegion(item,call){
   }
   const result=cached?.result;
   // Only an explicit regional API field drives filtering; prose and residence evidence are shown for confirmation.
-  return {...p,...mapped,regions:null,residenceDistricts:null,districtSource:'',locationLabel:mapped.locations.length?exact:'',needsReview:true,
+  return {...p,...mapped,regions:null,residenceDistricts:null,districtSource:'',locationLabel:explicit.locations.length?exact:'',needsReview:true,
     regionReview:{status:result?'reviewed':cached?.failed?'unavailable':pending.has(key)?'pending':'not_reviewed',...result}};
 }
