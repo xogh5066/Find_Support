@@ -2014,7 +2014,7 @@ html[data-theme="dark"] #help .help-pill.is-hold{background:#262b38;color:#c3cad
 html[data-theme="dark"] #help :is(.help-contacts a,.help-docs a,.help-guide a){color:#8fb0ff}
 
 /* 내 진단 상태: 진행 막대 */
-#help .help-progress{height:6px;border-radius:999px;background:var(--surface);border:1px solid var(--h-line);overflow:hidden}
+#help .help-progress{height:6px;margin-block:6px 8px;border-radius:999px;background:var(--surface);border:1px solid var(--h-line);overflow:hidden}
 #help .help-progress span{display:block;height:100%;background:var(--primary);border-radius:inherit;transition:width .4s var(--ease)}
 #help .help-card p{margin:0}
 #help .help-card .btn.primary{justify-self:start}
