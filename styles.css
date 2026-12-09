@@ -2018,6 +2018,7 @@ html[data-theme="dark"] #help :is(.help-contacts a,.help-docs a,.help-guide a){c
 #help .help-progress span{display:block;height:100%;background:var(--primary);border-radius:inherit;transition:width .4s var(--ease)}
 #help .help-card p{margin:0}
 #help .help-card .btn.primary{justify-self:start}
+#help #help-status .help-stats{margin-block-end:8px}
 
 /* 데이터 지우기 버튼 (위험 동작) */
 html body #help .help-clear{justify-self:start;color:var(--bad)!important;background:var(--bad-bg)!important;border:1px solid color-mix(in srgb,var(--bad) 45%,transparent)!important;font-weight:800}
