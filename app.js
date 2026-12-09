@@ -557,7 +557,7 @@
     preview.innerHTML = `<div class="sf-preview-head"><strong>예상 지원사업</strong><span>${esc(scope)}</span></div>
       ${!wiz.need ? '<p>지원 분야를 선택하면 예상 공고가 바로 보여요.</p>' : `
       <div class="sf-preview-counts"><span>가능성 높음 <b>${match}건</b></span><span>확인 필요 <b>${check}건</b></span></div>
-      ${top.length ? `<ol>${top.map(x => `<li><span>${esc(x.p.name)}</span><small>${esc(x.r.label)}</small></li>`).join("")}</ol>` : '<p>현재 입력으로 표시할 후보가 없어요.</p>'}
+      ${top.length ? `<ol>${top.map(x => `<li><div class="sf-preview-notice"><span>${esc(x.p.name)}</span><small class="sf-preview-line" title="${esc(String(x.p.amount || x.p.eligibilityText || "").replace(/\s+/g, " ").trim())}">${esc(String(x.p.amount || x.p.eligibilityText || "").replace(/\s+/g, " ").trim())}</small></div><small class="sf-preview-status">${esc(x.r.label)}</small></li>`).join("")}</ol>` : '<p>현재 입력으로 표시할 후보가 없어요.</p>'}
       <p>현재 입력과 불러온 공고 기준이며, 최종 신청 자격은 아니에요.</p>`}`;
   }
 
@@ -1012,7 +1012,7 @@
   /* ---------- 일정 (캘린더) ---------- */
   const calendarInitialDay = today();
   const [calendarYear, calendarMonth] = calendarInitialDay.split("-").map(Number);
-  const cal = { y: calendarYear, m: calendarMonth - 1, sel: calendarInitialDay };
+  const cal = { y: calendarYear, m: calendarMonth - 1, sel: calendarInitialDay, page: 1 };
 
   const calendarMotion = new Map();
   function animateCalendar(direction) {
@@ -1071,8 +1071,19 @@
       ? `${cal.sel} 마감 제도 ${items.length}건`
       : `${cal.m + 1}월 마감 제도 ${items.length}건 (날짜를 누르면 하루만 볼 수 있어요)`;
 
-    $("#cal-list").innerHTML = items.length
-      ? items.map((p) => {
+    const pageSize = 4;
+    const lastPage = Math.max(1, Math.ceil(items.length / pageSize));
+    cal.page = Math.max(1, Math.min(lastPage, cal.page));
+    const pager = $("#cal-pages");
+    pager.hidden = lastPage === 1;
+    pager.innerHTML = pager.hidden ? "" : `
+      <button type="button" class="btn small sf-nav-standalone" aria-label="이전 페이지" data-cal-page="-1" ${cal.page === 1 ? "disabled" : ""}>${navArrow(-1)}</button>
+      <span role="status">${cal.page} / ${lastPage} 페이지 · 총 ${items.length}건</span>
+      <button type="button" class="btn small sf-nav-standalone" aria-label="다음 페이지" data-cal-page="1" ${cal.page === lastPage ? "disabled" : ""}>${navArrow(1)}</button>`;
+    const pageItems = items.slice((cal.page - 1) * pageSize, cal.page * pageSize);
+
+    $("#cal-list").innerHTML = pageItems.length
+      ? pageItems.map((p) => {
         const left = E.dayDiff(t, p.applyEnd);
         const label = left < 0 ? "마감됨" : dl(left);
         return `<li class="cal-item ${favMap[p.id] ? "fav" : ""}">
@@ -1850,6 +1861,7 @@
     $("#wiz-next").closest(".actions").insertAdjacentHTML("afterend", '<aside id="sf-live-preview" aria-label="예상 지원사업"></aside>');
     const previewStyle = document.createElement("style");
     previewStyle.textContent = `#live[hidden]{display:none} #sf-live-preview{margin-top:16px;padding:14px;border:1px solid #dce8f8;border-radius:14px;background:#f5f9ff;color:#172b46} .sf-preview-head,.sf-preview-counts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px} .sf-preview-head span,#sf-live-preview p{font-size:.82rem;color:#475c76} #sf-live-preview p{margin:8px 0 0} .sf-preview-counts{margin-top:9px} .sf-preview-counts span{padding:4px 8px;border-radius:8px;background:#e4efff;font-size:.85rem} .sf-preview-counts span+span{background:#fff0d3} #sf-live-preview ol{list-style:none;padding:0;margin:8px 0 0} #sf-live-preview li{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:5px 0;border-top:1px solid #dde8f6;font-size:.85rem;overflow-wrap:anywhere} #sf-live-preview small{white-space:nowrap;color:#475c76}`;
+    previewStyle.textContent += `.sf-preview-notice{min-width:0;flex:1}.sf-preview-notice .sf-preview-line{display:block;overflow:hidden;text-overflow:ellipsis;line-height:1.5}.sf-preview-notice .sf-preview-line:empty{display:none} #sf-live-preview .sf-preview-status{flex:0 0 auto} @media(max-width:480px){#sf-live-preview li{flex-wrap:wrap;gap:2px 8px}.sf-preview-notice{flex-basis:100%}}`;
     document.head.append(previewStyle);
     renderWizard();
     if (saved && saved.saved) renderReco();
@@ -1911,13 +1923,21 @@
     $("#ex-prov").addEventListener("change", (e) => { exp.prov = e.target.value; pages.ex = 1; renderExplore(); });
     $("#ex-fit").addEventListener("change", (e) => { exp.fit = e.target.checked; pages.ex = 1; renderExplore(); });
 
+    $("#cal-pages").addEventListener("click", (e) => {
+      const button = e.target.closest("[data-cal-page]");
+      if (!button || button.disabled) return;
+      const delta = button.dataset.calPage;
+      cal.page += Number(delta);
+      renderCalendar();
+      ($(`#cal-pages [data-cal-page="${delta}"]:not(:disabled)`) || $("#cal-pages button:not(:disabled)") || $("#cal-list"))?.focus({preventScroll:true});
+    });
     $("#cal-prev").addEventListener("click", () => {
       cal.m--; if (cal.m < 0) { cal.m = 11; cal.y--; }
-      cal.sel = null; renderCalendar(); animateCalendar(-1);
+      cal.sel = null; cal.page = 1; renderCalendar(); animateCalendar(-1);
     });
     $("#cal-next").addEventListener("click", () => {
       cal.m++; if (cal.m > 11) { cal.m = 0; cal.y++; }
-      cal.sel = null; renderCalendar(); animateCalendar(1);
+      cal.sel = null; cal.page = 1; renderCalendar(); animateCalendar(1);
     });
 
     const helpButtons = $$("[data-help]");
@@ -2005,6 +2025,7 @@
       if ((el = hit("[data-ack]"))) return ackChange(el.dataset.ack);
       if ((el = hit("[data-day]"))) {
         cal.sel = cal.sel === el.dataset.day ? null : el.dataset.day;
+        cal.page = 1;
         return renderCalendar();
       }
       if ((el = hit("[data-reset]"))) {
