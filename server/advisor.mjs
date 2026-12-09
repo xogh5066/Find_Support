@@ -54,7 +54,7 @@ export async function advise(input, callPrimary, callVerifier,
   const seen=new Set();
   const tips=(Array.isArray(a.tips)?a.tips:[]).filter(x=>primary.programIds.includes(x?.programId)&&clean(x?.text)&&!seen.has(x.programId)&&seen.add(x.programId)).map(x=>({programId:x.programId,text:clean(x.text)}));
   const summary=primary.state==='question'?'추천 전에 추가 정보가 필요해요.':priority.length?'추천 후보와 공고별 검토 결과를 확인하세요.':'현재 선택한 공고 자료에서 표시할 후보를 찾지 못했어요.';
-  return {model:'팩트챗 추천 + 독립 검토',generatedAt:new Date().toISOString(),verification,candidates:selected.map(({p})=>({id:p.id,name:p.name,url:p.url})),disclaimer:'교차 검토 결과는 최종 신청 자격을 보장하지 않습니다.',advice:{summary,priority,tips,urgentDeadlines:[],missingInfo:primary.state==='question'?[primary.question]:[],cautions}};
+  return {model:'팩트챗 추천 + 독립 검토',generatedAt:new Date().toISOString(),adviceState:primary.state,verification,candidates:selected.map(({p})=>({id:p.id,name:p.name,url:p.url})),disclaimer:'교차 검토 결과는 최종 신청 자격을 보장하지 않습니다.',advice:{summary,priority,tips,urgentDeadlines:[],missingInfo:primary.state==='question'?[primary.question]:[],cautions}};
 }
 export function studioCall(base,id,key,stage="unknown"){
  const u=new URL(base); if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash)throw Error('invalid_base');
