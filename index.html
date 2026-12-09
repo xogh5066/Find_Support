@@ -6,6 +6,16 @@
   <title>지원 제도 한눈에 찾기</title>
   <script>(()=>{let t;try{t=localStorage.getItem('sf-theme')}catch{} document.documentElement.dataset.theme=t==='dark'?'dark':'light'})();</script>
   <link rel="stylesheet" href="styles.css?v=gestalt-9-select-3">
+  <style>
+    body:not([data-sf-view]) main.sf-workspace,
+    body[data-sf-view="home"] main.sf-workspace { display:none !important; }
+    body:not([data-sf-view="diagnose"]) [data-subview="diagnose"],
+    body:not([data-sf-view="ai"]) [data-subview="ai"] { display:none !important; }
+    body:is([data-sf-view="diagnose"],[data-sf-view="ai"],[data-sf-view="mine"],[data-sf-view="help"]) .sf-calendar-rail,
+    body[data-sf-view="calendar"] .sf-workspace > .container { display:none !important; }
+    body:is([data-sf-view="diagnose"],[data-sf-view="ai"]) main.sf-workspace > .container { display:block; }
+    body:is([data-sf-view="diagnose"],[data-sf-view="ai"]) main.sf-workspace :is(#diagnose,#ai,#reco-wrap) { width:100%; min-width:0; box-sizing:border-box; }
+  </style>
 </head>
 <body>
   <button id="sf-theme-toggle" type="button" role="switch" aria-label="다크 모드" aria-checked="false"><span aria-hidden="true" class="sf-theme-sun">☀</span><span aria-hidden="true" class="sf-theme-moon">☾</span><span aria-hidden="true" class="sf-theme-knob"></span></button>
@@ -26,10 +36,10 @@
       <h1>나에게 맞는 지원,<br><span>놓치지 않도록.</span></h1>
       <p class="hero-sub">장학금·주거·긴급지원을 내 조건으로 걸러서 보여주고, 서류 준비부터 마감 알림까지 한 번에 관리합니다.</p>
       <div class="sf-start" role="group" aria-label="시작 방법 고르기">
-        <a class="btn primary big" href="#diagnose">내가 받을 수 있는 지원 찾기 →</a>
-        <a class="btn sf-start-ai" href="#ai">AI 상담으로 시작하기</a>
+        <a class="btn primary big" href="#diagnose">맞춤 자격 진단 시작 →</a>
+        <a class="btn sf-start-ai" href="#ai">AI 상담 바로가기</a>
       </div>
-      <p class="sf-start-hint"><span>맞춤 진단 · 5단계 질문에 답하기</span><span>AI 상담 · 내 상황을 문장으로 설명하기</span></p>
+      <p class="sf-start-hint"><span>추천 · 맞춤 진단으로 내 조건 먼저 확인하기</span><span>AI 상담 · 내 상황을 문장으로 설명하기</span></p>
       <p class="notice">시연용 가상 공고 · 실제 신청은 공식 기관에서 확인하세요.</p>
     </div>
   </header>
@@ -37,10 +47,12 @@
   <nav class="tabbar" aria-label="주 메뉴">
     <div class="tabbar-inner">
       <a href="#home" data-view-link="home">홈</a>
-      <a href="#diagnose">맞춤 진단</a>
+      <a href="#diagnose" data-view-link="diagnose">맞춤 진단</a>
+      <a href="#ai" data-view-link="ai">AI 상담</a>
       <a href="#view-explore" data-view-link="explore">지원사업 탐색</a>
       <a href="#view-mine" data-view-link="mine">내 지원</a>
       <a href="#view-help" data-view-link="help">도움말</a>
+      <a href="#calendar" data-view-link="calendar">마감 일정</a>
     </div>
   </nav>
 
@@ -56,7 +68,7 @@
 
 
     <!-- 1. 맞춤 진단 -->
-    <section id="diagnose" data-home-section class="panel">
+    <section id="diagnose" data-subview="diagnose" class="panel">
       <div class="panel-head">
         <span class="step">01</span>
         <div>
@@ -82,7 +94,7 @@
     </section>
 
     <!-- 1-2. AI 맞춤 상담 -->
-    <section id="ai" data-home-section class="panel">
+    <section id="ai" data-subview="ai" class="panel">
       <div class="panel-head">
         <span class="step ai-step">AI</span>
         <div class="grow">
@@ -109,7 +121,7 @@
       <div id="ai-result" class="ai-result" hidden></div>
     </section>
 
-    <section id="reco-wrap" data-home-section class="panel" hidden>
+    <section id="reco-wrap" data-subview="diagnose" class="panel" hidden>
       <div class="panel-head">
         <span class="step">✓</span>
         <div class="grow">
@@ -356,7 +368,7 @@
   </dialog>
   <script src="js/engine.js?v=regional-filter-v3"></script>
   <script src="data/programs.js"></script>
-  <script src="app.js?v=ai-followup-v2"></script>
+  <script src="app.js?v=landing-routes-v1"></script>
 
 <script>
 (() => {
