@@ -1474,16 +1474,17 @@
       </div>`;
   }
 
-  function showAiResult(summary, listHTML, detailFor) {
+  function showAiResult(summary, listHTML, detailFor, heading = "AI 맞춤 상담 결과", reopenLabel = "결과 다시 보기") {
     const out = $("#ai-result");
     const dialog = $("#sf-ai-dialog");
     const title = $("#sf-ai-title");
     const body = $("#sf-ai-body");
     const back = $("#sf-ai-back");
+    body.onsubmit = null;
     let returnId;
     let returnScroll = 0;
     function showList(restore = false) {
-      title.textContent = "AI 맞춤 상담 결과";
+      title.textContent = heading;
       back.hidden = true;
       body.innerHTML = listHTML;
       if (restore) {
@@ -1508,7 +1509,7 @@
     back.onclick = () => showList(true);
     out.hidden = false;
     out.innerHTML = `<div class="ai-card sf-ai-reopen-card"><span class="ai-badge">${aiModeLabel()}</span>
-      <p>${esc(summary)}</p><button type="button" class="btn primary" id="sf-ai-open" aria-haspopup="dialog">결과 다시 보기</button></div>`;
+      <p>${esc(summary)}</p><button type="button" class="btn primary" id="sf-ai-open" aria-haspopup="dialog">${reopenLabel}</button></div>`;
     const open = () => {
       if (!dialog.open) dialog.showModal();
       showList();
@@ -1597,20 +1598,66 @@
     field.focus();
   });
 
-  async function runAi() {
+  function showAiFollowUp(data, request) {
+    const profile = request.profile;
+    const missingNeed = !profile.need;
+    const missingRegion = !profile.region;
+    const question = data.advice.missingInfo[0];
+    const needs = NEED_CHIPS.map(([value]) => value);
+    showAiResult("추가 질문에 답하면 상담을 이어갈 수 있어요.", `
+      <p>${esc(question)}</p>
+      <form id="sf-ai-follow" class="sf-ai-follow">
+        ${missingNeed ? `<label class="field"><span>필요한 지원 (선택)</span>${selectHTML("sf-follow-need", needs, "", "지원 종류 선택")}</label>` : ""}
+        ${missingRegion ? `<label class="field"><span>거주 시·도 (선택)</span>${selectHTML("sf-follow-region", REGION_OPTIONS, "", "시·도 선택")}</label>` : ""}
+        <label class="field"><span>추가 답변</span><textarea id="sf-follow-answer" rows="3" maxlength="500" placeholder="예: 강서구에 살고 있고, 월세 지원이 필요해요."></textarea></label>
+        <p id="sf-follow-error" role="status"></p>
+        <div class="sf-ai-follow-actions"><button class="btn primary" type="submit">상담 이어가기</button>
+        <button class="btn" type="button" id="sf-follow-diagnose">맞춤 자격 진단으로 이동</button></div>
+      </form>`, null, "상담을 이어가려면", "추가 질문 다시 보기");
+    // Event delegation also works after closing and reopening the dialog.
+    const target = $("#sf-ai-body");
+    target.onsubmit = event => {
+      if (event.target.id !== "sf-ai-follow") return;
+      event.preventDefault();
+      if (AI.busy) return;
+      const need = $("#sf-follow-need")?.value;
+      const region = $("#sf-follow-region")?.value;
+      const answer = $("#sf-follow-answer").value.trim();
+      if (!need && !region && !answer) {
+        $("#sf-follow-error").textContent = "항목을 선택하거나 추가 답변을 입력해 주세요.";
+        $("#sf-follow-answer").focus();
+        return;
+      }
+      const next = { ...request, profile: { ...profile,
+        need: need || profile.need, region: region || profile.region },
+        follow: answer ? [...(request.follow || []), answer] : request.follow };
+      $("#sf-ai-dialog").close();
+      runAi(next);
+    };
+    target.onclick = event => {
+      if (!event.target.closest("#sf-follow-diagnose")) return;
+      $("#sf-ai-dialog").close();
+      requestAnimationFrame(() => {
+        $("#wiz-next").focus({preventScroll:true});
+        $("#diagnose").scrollIntoView({behavior:"smooth",block:"start"});
+      });
+    };
+  }
+
+  async function runAi(continued) {
     const raw = load(K.profile, null);
     const typed = $("#memo-input").value.trim();
-    if (!raw?.saved && !typed && !AI.memos.length) return toast("상황을 입력하거나 맞춤 진단을 완료해 주세요");
+    if (!continued && !raw?.saved && !typed && !AI.memos.length) return toast("상황을 입력하거나 맞춤 진단을 완료해 주세요");
     if (AI.busy) return;
 
-    const pr = buildProfile(raw?.saved ? raw : {});
-    const body = {
+    const pr = buildProfile(continued?.profile || (raw?.saved ? raw : {}));
+    const body = continued || {
       dataMode: AI.mode,
       profile: {
         need: raw?.saved ? raw.need : null, status: pr.status, grade: pr.grade, region: pr.region, district: pr.district, age: pr.age,
         household: pr.household, size: raw?.saved ? raw.size : null, income: pr.income, gpa: pr.gpa, employed: pr.employed
       },
-      memos: [...AI.memos, typed].filter(Boolean)
+      memos: [typed, ...AI.memos].filter(Boolean)
     };
 
     AI.busy = true;
@@ -1623,12 +1670,15 @@
       const res = await fetch("/api/advise", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(body)
+        body: JSON.stringify({ dataMode: body.dataMode, profile: body.profile,
+          memos: [body.memos[0], ...(body.follow || []).slice(-2), ...body.memos.slice(1)].filter(Boolean) })
       });
       const data = await res.json().catch(() => ({}));
       loading.close();
       if (res.ok && data.dataMode === AI.mode && data.noPrograms) {
         $("#ai-result").innerHTML = `<p class="ai-note">현재 조회된 ${aiModeLabel()}가 없어요. 다른 종류의 공고를 대신 추천하지 않습니다.</p>`;
+      } else if (res.ok && data.dataMode === AI.mode && data.adviceState === "question" && data.advice?.missingInfo?.[0]) {
+        showAiFollowUp(data, body);
       } else if (res.ok && data.dataMode === AI.mode) renderAi(data);
       else if (res.ok) renderFallback(pr, "서버의 상담 모드를 확인하지 못해 규칙 기반 안내를 보여드려요.");
       else renderFallback(pr, errorMessage(data.error));
@@ -1673,6 +1723,7 @@
     style.textContent = `#sf-ai-dialog{width:min(1120px,calc(100vw - 32px));max-height:90vh;max-height:90dvh;box-sizing:border-box;padding:18px;border:1px solid #dce5f2;border-radius:20px;color:#17263b;background:#fff;overflow:hidden} #sf-ai-dialog[open]{display:flex;flex-direction:column} #sf-ai-dialog::backdrop{background:#10244388} #sf-ai-dialog header{display:flex;align-items:center;justify-content:space-between;gap:8px} #sf-ai-dialog form{margin:0 0 0 auto} #sf-ai-title{margin:10px 0 8px;font-size:1.3rem;overflow-wrap:anywhere} #sf-ai-body{overflow:auto;min-height:0;overflow-wrap:anywhere} #sf-ai-body p{margin:6px 0 10px} .sf-ai-cards{padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px} .sf-ai-cards > li{min-width:0;display:flex;flex-direction:column;padding:14px;border:1px solid #dce5f2;border-radius:12px;background:#f6f9fd} .sf-ai-facts{display:grid;gap:8px;margin:12px 0} .sf-ai-facts div{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:8px} .sf-ai-facts dt{font-weight:700} .sf-ai-facts dd{margin:0} .sf-ai-card-footer{margin-top:auto;padding-top:10px;align-self:flex-start} #ai .sf-ai-reopen-card p{margin:6px 0 0} #ai #sf-ai-open{margin-top:12px} #ai #ai-result:not([hidden]){margin-top:14px} #sf-ai-back[hidden]{display:none}`;
     style.textContent += `#sf-ai-loading{width:min(340px,calc(100vw - 32px));box-sizing:border-box;padding:24px 18px;text-align:center;border:1px solid #dce5f2;border-radius:20px;background:#fff;color:#17263b} #sf-ai-loading::backdrop{background:#10244388} #sf-ai-loading h2{font-size:1.25rem;margin:0 0 6px} #sf-ai-loading p{margin:0;color:#465a72;font-size:.9rem} .sf-ai-spinner{width:76px;height:76px;position:relative;margin:0 auto 14px} .sf-ai-spinner i{position:absolute;top:32px;left:32px;width:12px;height:12px;border-radius:50%;background:#1767ad;transform:rotate(calc(var(--step)*45deg)) translateY(-27px);animation:sf-ai-dot 1s linear infinite;animation-delay:calc(var(--step)*-125ms)} @keyframes sf-ai-dot{0%{opacity:1}100%{opacity:.18}} @media(prefers-reduced-motion:reduce){.sf-ai-spinner i{animation:none;opacity:.5}}`;
     style.textContent += `#alert-area .sf-alert-pages{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:4px 0 0;font-size:.875rem} #alert-area .sf-alert-pages .btn{min-height:32px} @media(min-width:721px){.sf-workspace #diagnose,.sf-workspace #ai{align-self:stretch;min-width:0;padding-block:22px} .sf-workspace #diagnose>.panel-head,.sf-workspace #ai>.panel-head{align-items:flex-start;min-height:72px} .sf-workspace #diagnose>.actions{margin-top:16px;padding-top:0}}`;
+    style.textContent += `#sf-ai-body .sf-ai-follow{display:grid;gap:12px;margin:12px 0 0} #sf-ai-body .sf-ai-follow :is(select,textarea){width:100%;min-width:0;color:inherit;background:#f6f9fd} .sf-ai-follow-actions{display:flex;gap:8px;flex-wrap:wrap} #reco-wrap .sf-ai-follow-actions{margin-bottom:12px} #sf-follow-error:empty{display:none}`;
     document.head.append(style);
     $("#ai-status").insertAdjacentHTML("afterend", `<div role="group" aria-label="AI 상담 공고 종류">
       <button type="button" class="btn small on" data-ai-mode="live" aria-pressed="true">실제 공고</button>
@@ -1713,7 +1764,11 @@
       store(K.memos, AI.memos);
       renderMemos();
     });
-    $("#ai-run").addEventListener("click", runAi);
+    $("#ai-run").addEventListener("click", () => runAi());
+    $("#reco-ai").addEventListener("click", () => {
+      $("#memo-input").focus({preventScroll:true});
+      $("#ai").scrollIntoView({behavior:"smooth",block:"start"});
+    });
     checkAiStatus();
   }
 
