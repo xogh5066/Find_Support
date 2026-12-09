@@ -2042,24 +2042,25 @@ html body #help .help-clear:hover{filter:brightness(1.08)}
 
 /* Find Support — search filters and saved-application selectors. */
 @supports (appearance: base-select) and selector(::picker(select)) {
-  html body select:is(#ex-cat,#ex-prov,#mine-filter,[data-stage]):not([multiple]) {
+  html:root body select:is(#ex-cat,#ex-prov,#mine-filter,[data-stage],#w-status,#w-grade,#w-region,#w-district):not([multiple]) {
     appearance: base-select;
-    background-image: none;
-    padding-inline-end: 10px !important;
+    background-image: none !important;
+    padding-inline-end: 17px !important;
   }
-  select:is(#ex-cat,#ex-prov,#mine-filter,[data-stage])::picker-icon {
+  select:is(#ex-cat,#ex-prov,#mine-filter,[data-stage],#w-status,#w-grade,#w-region,#w-district)::picker-icon {
     content: "";
     inline-size: .42rem;
     block-size: .42rem;
     border: solid currentColor;
     border-width: 0 1.5px 1.5px 0;
     align-self: center;
-    margin-inline-start: .5rem;
+    margin-inline-start: auto;
+    flex: 0 0 auto;
     rotate: 45deg;
     opacity: .65;
   }
-  select:is(#ex-cat,#ex-prov,#mine-filter,[data-stage]):open::picker-icon { rotate: 225deg; }
-  select:is(#ex-cat,#ex-prov,#mine-filter,[data-stage])::picker(select) {
+  select:is(#ex-cat,#ex-prov,#mine-filter,[data-stage],#w-status,#w-grade,#w-region,#w-district):open::picker-icon { rotate: 225deg; }
+  select:is(#ex-cat,#ex-prov,#mine-filter,[data-stage],#w-status,#w-grade,#w-region,#w-district)::picker(select) {
     appearance: base-select;
     margin-block: 5px;
     padding: 4px;
@@ -2073,19 +2074,19 @@ html body #help .help-clear:hover{filter:brightness(1.08)}
     box-shadow: 0 10px 26px #0005;
     font: inherit;
   }
-  select:is(#ex-cat,#ex-prov,#mine-filter,[data-stage]) option {
+  select:is(#ex-cat,#ex-prov,#mine-filter,[data-stage],#w-status,#w-grade,#w-region,#w-district) option {
     gap: 10px;
     padding: 7px 9px;
     border-radius: 6px;
     line-height: 1.4;
   }
-  select:is(#ex-cat,#ex-prov,#mine-filter,[data-stage]) option:not(:disabled):is(:hover,:focus-visible) { background: #373941; }
-  select:is(#ex-cat,#ex-prov,#mine-filter,[data-stage]) option:focus-visible { outline: 2px solid #c4b5fd; outline-offset: -2px; }
-  select:is(#ex-cat,#ex-prov,#mine-filter,[data-stage]) option:disabled { opacity: .55; }
-  select:is(#ex-cat,#ex-prov,#mine-filter,[data-stage]) option::checkmark { content: "✓"; order: 1; margin-inline-start: auto; }
+  select:is(#ex-cat,#ex-prov,#mine-filter,[data-stage],#w-status,#w-grade,#w-region,#w-district) option:not(:disabled):is(:hover,:focus-visible) { background: #373941; }
+  select:is(#ex-cat,#ex-prov,#mine-filter,[data-stage],#w-status,#w-grade,#w-region,#w-district) option:focus-visible { outline: 2px solid #c4b5fd; outline-offset: -2px; }
+  select:is(#ex-cat,#ex-prov,#mine-filter,[data-stage],#w-status,#w-grade,#w-region,#w-district) option:disabled { opacity: .55; }
+  select:is(#ex-cat,#ex-prov,#mine-filter,[data-stage],#w-status,#w-grade,#w-region,#w-district) option::checkmark { content: "✓"; order: 1; margin-inline-start: auto; }
   @media (prefers-reduced-motion: no-preference) {
-    select:is(#ex-cat,#ex-prov,#mine-filter,[data-stage])::picker-icon { transition: rotate 140ms ease; }
-    select:is(#ex-cat,#ex-prov,#mine-filter,[data-stage])::picker(select):popover-open { animation: sf-select-in 130ms ease-out; }
+    select:is(#ex-cat,#ex-prov,#mine-filter,[data-stage],#w-status,#w-grade,#w-region,#w-district)::picker-icon { transition: rotate 140ms ease; }
+    select:is(#ex-cat,#ex-prov,#mine-filter,[data-stage],#w-status,#w-grade,#w-region,#w-district)::picker(select):popover-open { animation: sf-select-in 130ms ease-out; }
     @keyframes sf-select-in { from { opacity: 0; translate: 0 -3px; } to { opacity: 1; translate: 0 0; } }
   }
 }
