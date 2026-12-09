@@ -15,11 +15,43 @@
     body[data-sf-view="calendar"] .sf-workspace > .container { display:none !important; }
     body:is([data-sf-view="diagnose"],[data-sf-view="ai"]) main.sf-workspace > .container { display:block; }
     body:is([data-sf-view="diagnose"],[data-sf-view="ai"]) main.sf-workspace :is(#diagnose,#ai,#reco-wrap) { width:100%; min-width:0; box-sizing:border-box; }
+    body { --sf-rail-size: 60px; --sf-nav-size: 218px; --sf-nav-live: var(--sf-rail-size); padding-inline-start: var(--sf-rail-size); }
+    body[data-sf-sidebar="open"] { --sf-nav-live: var(--sf-nav-size); }
+    .sf-sidebar { position:fixed; inset:0 auto 0 0; z-index:45; width:var(--sf-nav-live); box-sizing:border-box; display:flex; flex-direction:column; gap:16px; padding:12px 8px; background:#131622; color:#e9ebf6; border-right:1px solid #32354a; overflow:hidden; transition:width 220ms cubic-bezier(.22,1,.36,1); }
+    #sf-side-links { display:grid; gap:5px; align-content:start; min-height:0; overflow:auto; scrollbar-width:thin; }
+    .sf-sidebar :is(a,button) { display:flex; align-items:center; gap:12px; width:100%; box-sizing:border-box; min-height:42px; padding:0 10px; border:1px solid transparent; border-radius:9px; color:inherit; background:transparent; text-decoration:none; white-space:nowrap; text-align:left; font:inherit; cursor:pointer; }
+    .sf-sidebar svg { width:20px; height:20px; flex:0 0 20px; }
+    .sf-sidebar a span { opacity:0; visibility:hidden; transition:opacity 150ms ease; }
+    body[data-sf-sidebar="open"] .sf-sidebar a span { opacity:1; visibility:visible; }
+    .sf-sidebar a:hover,.sf-sidebar button:hover { background:#252941; }
+    .sf-sidebar a[aria-current="page"] { background:#303053; color:#eee8ff; border-color:#555179; font-weight:700; }
+    .sf-sidebar :is(a,button):focus-visible { outline:2px solid #c4b5fd; outline-offset:-2px; }
+    #sf-theme-toggle { left:auto; right:max(12px,env(safe-area-inset-right)); }
+    #sf-side-shade { display:none; }
+    body[data-sf-view="home"] > .hero { display:grid; align-items:center; min-height:100vh; min-height:100svh; box-sizing:border-box; }
+    body[data-sf-view="home"] > .hero > .hero-inner { width:100%; box-sizing:border-box; }
+    body[data-sf-view="home"] > .footer { display:none; }
+    @media(min-width:850px) { body { padding-inline-start:var(--sf-nav-live); transition:padding-inline-start 220ms cubic-bezier(.22,1,.36,1); } }
+    @media(max-width:849px) { body { --sf-rail-size:52px; --sf-nav-size:min(218px,85vw); } .sf-sidebar { padding-inline:5px; } #sf-side-shade:not([hidden]) { display:block; position:fixed; inset:0; z-index:44; background:#07091380; } }
+    @media(prefers-reduced-motion:reduce) { body,.sf-sidebar,.sf-sidebar a span { transition:none; } }
   </style>
 </head>
 <body>
   <button id="sf-theme-toggle" type="button" role="switch" aria-label="다크 모드" aria-checked="false"><span aria-hidden="true" class="sf-theme-sun">☀</span><span aria-hidden="true" class="sf-theme-moon">☾</span><span aria-hidden="true" class="sf-theme-knob"></span></button>
   <script>(()=>{const root=document.documentElement, button=document.getElementById('sf-theme-toggle');const apply=dark=>{root.dataset.theme=dark?'dark':'light';button.setAttribute('aria-checked',String(dark));};apply(root.dataset.theme==='dark');button.addEventListener('click',()=>{const dark=root.dataset.theme!=='dark';apply(dark);try{localStorage.setItem('sf-theme',root.dataset.theme)}catch{}});})();</script>
+  <nav class="sf-sidebar" aria-label="주 메뉴">
+    <button id="sf-side-toggle" type="button" aria-expanded="false" aria-controls="sf-side-links" aria-label="사이드바 펼치기" title="사이드바 펼치기"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v16H3z M9 4v16 M5.5 8h1 M5.5 12h1"/></svg></button>
+    <div id="sf-side-links">
+      <a href="#home" data-view-link="home" aria-label="홈" title="홈"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-7 9 7v10H3z M9 20v-6h6v6"/></svg><span>홈</span></a>
+      <a href="#diagnose" data-view-link="diagnose" aria-label="맞춤 진단" title="맞춤 진단"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v3H8z M6 6H4v15h16V6h-2 M8 14l3 3 5-6"/></svg><span>맞춤 진단</span></a>
+      <a href="#ai" data-view-link="ai" aria-label="AI 상담" title="AI 상담"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4z"/></svg><span>AI 상담</span></a>
+      <a href="#view-explore" data-view-link="explore" aria-label="지원사업 탐색" title="지원사업 탐색"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 16l5 5 M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0z"/></svg><span>지원사업 탐색</span></a>
+      <a href="#view-mine" data-view-link="mine" aria-label="내 지원" title="내 지원"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h7l2 2h9v11H3z M3 7V4h7l2 3"/></svg><span>내 지원</span></a>
+      <a href="#view-help" data-view-link="help" aria-label="도움말" title="도움말"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4 M12 17h.01"/></svg><span>도움말</span></a>
+      <a href="#calendar" data-view-link="calendar" aria-label="마감 일정" title="마감 일정"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18v15H3z M7 3v6 M17 3v6 M3 11h18"/></svg><span>마감 일정</span></a>
+    </div>
+  </nav>
+  <div id="sf-side-shade" hidden></div>
   <header class="hero">
     <div class="hero-inner">
       <div class="hero-art" aria-hidden="true">
@@ -44,17 +76,6 @@
     </div>
   </header>
 
-  <nav class="tabbar" aria-label="주 메뉴">
-    <div class="tabbar-inner">
-      <a href="#home" data-view-link="home">홈</a>
-      <a href="#diagnose" data-view-link="diagnose">맞춤 진단</a>
-      <a href="#ai" data-view-link="ai">AI 상담</a>
-      <a href="#view-explore" data-view-link="explore">지원사업 탐색</a>
-      <a href="#view-mine" data-view-link="mine">내 지원</a>
-      <a href="#view-help" data-view-link="help">도움말</a>
-      <a href="#calendar" data-view-link="calendar">마감 일정</a>
-    </div>
-  </nav>
 
   <main class="sf-workspace">
   <div class="container">
@@ -368,7 +389,7 @@
   </dialog>
   <script src="js/engine.js?v=regional-filter-v3"></script>
   <script src="data/programs.js"></script>
-  <script src="app.js?v=landing-routes-v1"></script>
+  <script src="app.js?v=sidebar-landing-v1"></script>
 
 <script>
 (() => {
@@ -396,13 +417,12 @@
 </script>
 <script>
 (() => {
- const bar=document.querySelector('.tabbar'), hero=document.querySelector('.hero');
+ const hero=document.querySelector('.hero');
  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
  let frame=0;
  function paint(){
    frame=0;
-   const y=Math.max(0,scrollY), max=document.documentElement.scrollHeight-innerHeight;
-   bar.style.setProperty('--read',max>0?Math.min(1,y/max):0);
+   const y=Math.max(0,scrollY);
    if(!reduce.matches && y<hero.offsetHeight+100) hero.style.setProperty('--depth',Math.min(60,y*.16)+'px');
  }
  function schedule(){if(!frame)frame=requestAnimationFrame(paint);}
