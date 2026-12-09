@@ -1641,7 +1641,7 @@
       if (!event.target.closest("#sf-follow-diagnose")) return;
       $("#sf-ai-dialog").close();
       requestAnimationFrame(() => {
-        $('.tabbar a[href="#diagnose"]').click();
+        $('.sf-sidebar a[href="#diagnose"]').click();
         $("#wiz-next").focus({preventScroll:true});
         $("#diagnose").scrollIntoView({behavior:"smooth",block:"start"});
       });
@@ -1825,7 +1825,7 @@
     });
     $("#ai-run").addEventListener("click", () => runAi());
     $("#reco-ai").addEventListener("click", () => {
-      $('.tabbar a[href="#ai"]').click();
+      $('.sf-sidebar a[href="#ai"]').click();
       $("#memo-input").focus({preventScroll:true});
       $("#ai").scrollIntoView({behavior:"smooth",block:"start"});
     });
@@ -2033,6 +2033,24 @@
 
 
 (() => {
+  const sideToggle = document.getElementById('sf-side-toggle');
+  const sideShade = document.getElementById('sf-side-shade');
+  const narrow = matchMedia('(max-width:849px)');
+  function setSidebar(open) {
+    document.body.dataset.sfSidebar = open ? 'open' : 'closed';
+    sideToggle.setAttribute('aria-expanded', String(open));
+    const label = open ? '사이드바 접기' : '사이드바 펼치기';
+    sideToggle.setAttribute('aria-label', label);
+    sideToggle.title = label;
+    sideShade.hidden = !open;
+  }
+  sideToggle.addEventListener('click', () => setSidebar(sideToggle.getAttribute('aria-expanded') !== 'true'));
+  sideShade.addEventListener('click', () => { setSidebar(false); sideToggle.focus(); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !document.querySelector('dialog[open]') && sideToggle.getAttribute('aria-expanded') === 'true') {
+      setSidebar(false); sideToggle.focus();
+    }
+  });
   const views = new Set(['diagnose', 'ai', 'calendar', 'explore', 'mine', 'help']);
   const titles = {diagnose:'맞춤 자격 진단', ai:'AI 맞춤 상담', calendar:'마감 일정', explore:'지원사업 탐색', mine:'내 지원 관리', help:'질문형 도움말'};
   const title = document.title;
@@ -2068,6 +2086,7 @@
     if (!link || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     if (!['#home','#diagnose','#ai','#calendar','#view-explore','#view-mine','#view-help'].includes(link.hash)) return;
     e.preventDefault();
+    if (narrow.matches) setSidebar(false);
     positions.set(current, window.scrollY);
     if (location.hash !== link.hash) history.pushState({sfEntry:++serial}, '', link.hash);
     route();
