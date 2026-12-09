@@ -1641,6 +1641,7 @@
       if (!event.target.closest("#sf-follow-diagnose")) return;
       $("#sf-ai-dialog").close();
       requestAnimationFrame(() => {
+        $('.tabbar a[href="#diagnose"]').click();
         $("#wiz-next").focus({preventScroll:true});
         $("#diagnose").scrollIntoView({behavior:"smooth",block:"start"});
       });
@@ -1824,6 +1825,7 @@
     });
     $("#ai-run").addEventListener("click", () => runAi());
     $("#reco-ai").addEventListener("click", () => {
+      $('.tabbar a[href="#ai"]').click();
       $("#memo-input").focus({preventScroll:true});
       $("#ai").scrollIntoView({behavior:"smooth",block:"start"});
     });
@@ -2031,8 +2033,8 @@
 
 
 (() => {
-  const views = new Set(['explore', 'mine', 'help']);
-  const titles = {explore:'지원사업 탐색', mine:'내 지원 관리', help:'질문형 도움말'};
+  const views = new Set(['diagnose', 'ai', 'calendar', 'explore', 'mine', 'help']);
+  const titles = {diagnose:'맞춤 자격 진단', ai:'AI 맞춤 상담', calendar:'마감 일정', explore:'지원사업 탐색', mine:'내 지원 관리', help:'질문형 도움말'};
   const title = document.title;
   const positions = new Map();
   const entry = () => history.state?.sfEntry;
@@ -2057,16 +2059,14 @@
       target?.focus({preventScroll:true});
     }
     if (restore && positions.has(entry())) top(positions.get(entry()));
-    else if (view === 'home' && (hash === 'diagnose' || hash === 'ai' || hash === 'calendar')) {
-      document.getElementById(hash)?.scrollIntoView({block:'start',behavior:'instant'});
-    } else top(0);
+    else top(0);
     previous = view;
     current = entry();
   }
   document.addEventListener('click', e => {
     const link = e.target.closest('a[href^="#"]');
     if (!link || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    if (!['#home','#diagnose','#calendar','#view-explore','#view-mine','#view-help'].includes(link.hash)) return;
+    if (!['#home','#diagnose','#ai','#calendar','#view-explore','#view-mine','#view-help'].includes(link.hash)) return;
     e.preventDefault();
     positions.set(current, window.scrollY);
     if (location.hash !== link.hash) history.pushState({sfEntry:++serial}, '', link.hash);
