@@ -34,6 +34,18 @@
     @media(min-width:850px) { body { padding-inline-start:var(--sf-nav-live); transition:padding-inline-start 220ms cubic-bezier(.22,1,.36,1); } }
     @media(max-width:849px) { body { --sf-rail-size:52px; --sf-nav-size:min(218px,85vw); } .sf-sidebar { padding-inline:5px; } #sf-side-shade:not([hidden]) { display:block; position:fixed; inset:0; z-index:44; background:#07091380; } }
     @media(prefers-reduced-motion:reduce) { body,.sf-sidebar,.sf-sidebar a span { transition:none; } }
+    #sf-side-links { grid-template-columns:minmax(0,1fr); overflow-x:hidden; overflow-y:auto; scrollbar-width:none; }
+    #sf-side-links::-webkit-scrollbar { display:none; }
+    .sf-sidebar a { min-width:0; overflow:hidden; }
+    .sf-calendar-picker,.sf-calendar-results { display:contents; }
+    #sf-cal-results-title { display:none; }
+    body[data-sf-view="calendar"] main.sf-workspace { width:100%; max-width:1560px; padding-inline:clamp(12px,3vw,40px); box-sizing:border-box; }
+    body[data-sf-view="calendar"] .sf-calendar-rail { position:static; width:100%; max-width:none; max-height:none; overflow:visible; padding:0; }
+    body[data-sf-view="calendar"] #calendar { display:grid; grid-template-columns:minmax(300px,2fr) minmax(0,3fr); align-items:start; gap:20px; padding:0; background:transparent; border:0; box-shadow:none; }
+    body[data-sf-view="calendar"] :is(.sf-calendar-picker,.sf-calendar-results) { display:block; min-width:0; padding:clamp(14px,2vw,24px); border:1px solid var(--border); border-radius:16px; background:var(--surface); }
+    body[data-sf-view="calendar"] #sf-cal-results-title { display:block; margin:0 0 6px; font-size:1.15rem; }
+    body[data-sf-view="calendar"] #cal-caption { min-block-size:0; margin:0 0 14px; }
+    @media(max-width:1000px) { body[data-sf-view="calendar"] #calendar { grid-template-columns:minmax(0,1fr); } }
   </style>
 </head>
 <body>
@@ -352,6 +364,7 @@
   </div>
   <aside class="sf-calendar-rail" aria-label="마감 일정 바로 보기">
     <section id="calendar" class="panel">
+      <div class="sf-calendar-picker">
       <div class="panel-head">
         <span class="step sf-calendar-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M21 10V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6M8 2v4m8-4v4M3 9h18"/><circle pathLength="1" cx="17.5" cy="17.5" r="4.5"/><path pathLength="1" d="M17.5 15v2.5l1.5 1"/></svg></span>
         <div class="grow">
@@ -365,8 +378,12 @@
         <button type="button" id="cal-next" class="btn small" aria-label="다음 달">›</button>
       </div>
       <div id="cal-grid" class="cal-grid"></div>
+      </div>
+      <div class="sf-calendar-results" aria-labelledby="sf-cal-results-title">
+      <h3 id="sf-cal-results-title">선택한 날짜의 마감 공고</h3>
       <p id="cal-caption" class="muted count-line"></p>
       <ul id="cal-list" class="cal-list" tabindex="0" aria-label="마감 공고 목록"></ul>
+      </div>
     </section>
   </aside>
   </main>
