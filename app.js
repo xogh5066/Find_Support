@@ -1599,17 +1599,20 @@
   });
 
   function showAiFollowUp(data, request) {
-    const profile = request.profile;
+    const profile = { ...request.profile, ...data.consultationLocation };
+    request = { ...request, profile };
     const missingNeed = !profile.need;
     const missingRegion = !profile.region;
     const question = data.advice.missingInfo[0];
     const needs = NEED_CHIPS.map(([value]) => value);
     showAiResult("추가 질문에 답하면 상담을 이어갈 수 있어요.", `
+      ${profile.region ? `<p class="sf-follow-location">거주지 반영: <strong>${esc([profile.region, profile.district].filter(Boolean).join(" "))}</strong></p>` : ""}
       <p>${esc(question)}</p>
       <form id="sf-ai-follow" class="sf-ai-follow">
         ${missingNeed ? `<label class="field"><span>필요한 지원 (선택)</span>${selectHTML("sf-follow-need", needs, "", "지원 종류 선택")}</label>` : ""}
         ${missingRegion ? `<label class="field"><span>거주 시·도 (선택)</span>${selectHTML("sf-follow-region", REGION_OPTIONS, "", "시·도 선택")}</label>` : ""}
-        <label class="field"><span>추가 답변</span><textarea id="sf-follow-answer" rows="3" maxlength="500" placeholder="예: 강서구에 살고 있고, 월세 지원이 필요해요."></textarea></label>
+        <label class="field"><span>추가 답변</span><textarea id="sf-follow-answer" rows="4" maxlength="500" aria-describedby="sf-follow-hint" placeholder="예: 인천 부평구에 살고 있고, 졸업 후 취업 준비 비용이 필요해요."></textarea></label>
+        <small id="sf-follow-hint">원래 질문은 유지돼요. 물어본 내용만 추가로 적어 주세요.</small>
         <p id="sf-follow-error" role="status"></p>
         <div class="sf-ai-follow-actions"><button class="btn primary" type="submit">상담 이어가기</button>
         <button class="btn" type="button" id="sf-follow-diagnose">맞춤 자격 진단으로 이동</button></div>
@@ -1724,6 +1727,61 @@
     style.textContent += `#sf-ai-loading{width:min(340px,calc(100vw - 32px));box-sizing:border-box;padding:24px 18px;text-align:center;border:1px solid #dce5f2;border-radius:20px;background:#fff;color:#17263b} #sf-ai-loading::backdrop{background:#10244388} #sf-ai-loading h2{font-size:1.25rem;margin:0 0 6px} #sf-ai-loading p{margin:0;color:#465a72;font-size:.9rem} .sf-ai-spinner{width:76px;height:76px;position:relative;margin:0 auto 14px} .sf-ai-spinner i{position:absolute;top:32px;left:32px;width:12px;height:12px;border-radius:50%;background:#1767ad;transform:rotate(calc(var(--step)*45deg)) translateY(-27px);animation:sf-ai-dot 1s linear infinite;animation-delay:calc(var(--step)*-125ms)} @keyframes sf-ai-dot{0%{opacity:1}100%{opacity:.18}} @media(prefers-reduced-motion:reduce){.sf-ai-spinner i{animation:none;opacity:.5}}`;
     style.textContent += `#alert-area .sf-alert-pages{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:4px 0 0;font-size:.875rem} #alert-area .sf-alert-pages .btn{min-height:32px} @media(min-width:721px){.sf-workspace #diagnose,.sf-workspace #ai{align-self:stretch;min-width:0;padding-block:22px} .sf-workspace #diagnose>.panel-head,.sf-workspace #ai>.panel-head{align-items:flex-start;min-height:72px} .sf-workspace #diagnose>.actions{margin-top:16px;padding-top:0}}`;
     style.textContent += `#sf-ai-body .sf-ai-follow{display:grid;gap:12px;margin:12px 0 0} #sf-ai-body .sf-ai-follow :is(select,textarea){width:100%;min-width:0;color:inherit;background:#f6f9fd} .sf-ai-follow-actions{display:flex;gap:8px;flex-wrap:wrap} #reco-wrap .sf-ai-follow-actions{margin-bottom:12px} #sf-follow-error:empty{display:none}`;
+    style.textContent += `
+@supports (appearance: base-select) and selector(::picker(select)) {
+  html:root body select:is(#sf-follow-need,#sf-follow-region):not([multiple]) {
+    appearance: base-select;
+    background-image: none !important;
+    padding-inline-end: 17px !important;
+  }
+  select:is(#sf-follow-need,#sf-follow-region)::picker-icon {
+    content: "";
+    inline-size: .42rem;
+    block-size: .42rem;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    align-self: center;
+    margin-inline-start: auto;
+    flex: 0 0 auto;
+    rotate: 45deg;
+    opacity: .65;
+  }
+  select:is(#sf-follow-need,#sf-follow-region):open::picker-icon { rotate: 225deg; }
+  select:is(#sf-follow-need,#sf-follow-region)::picker(select) {
+    appearance: base-select;
+    margin-block: 5px;
+    padding: 4px;
+    max-block-size: min(300px, 55dvh);
+    max-inline-size: calc(100vw - 20px);
+    overflow: auto;
+    border: 1px solid #41444c;
+    border-radius: 10px;
+    background: #1d1e23;
+    color: #f4f4f5;
+    box-shadow: 0 10px 26px #0005;
+    font: inherit;
+  }
+  select:is(#sf-follow-need,#sf-follow-region) option {
+    gap: 10px;
+    padding: 7px 9px;
+    border-radius: 6px;
+    line-height: 1.4;
+  }
+  select:is(#sf-follow-need,#sf-follow-region) option:not(:disabled):is(:hover,:focus-visible) { background: #373941; }
+  select:is(#sf-follow-need,#sf-follow-region) option:focus-visible { outline: 2px solid #c4b5fd; outline-offset: -2px; }
+  select:is(#sf-follow-need,#sf-follow-region) option:disabled { opacity: .55; }
+  select:is(#sf-follow-need,#sf-follow-region) option::checkmark { content: "✓"; order: 1; margin-inline-start: auto; }
+  @media (prefers-reduced-motion: no-preference) {
+    select:is(#sf-follow-need,#sf-follow-region)::picker-icon { transition: rotate 140ms ease; }
+    select:is(#sf-follow-need,#sf-follow-region)::picker(select):popover-open { animation: sf-follow-select-in 130ms ease-out; }
+    @keyframes sf-follow-select-in { from { opacity: 0; translate: 0 -3px; } to { opacity: 1; translate: 0 0; } }
+  }
+}
+#sf-ai-body .sf-ai-follow textarea{box-sizing:border-box;display:block;min-height:112px;border:1px solid #d3def0;border-radius:12px;padding:12px 14px;font:inherit;line-height:1.55;resize:vertical;background:#f4f7fc}
+#sf-ai-body .sf-ai-follow textarea:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+#sf-ai-body .sf-ai-follow textarea::placeholder,#sf-follow-hint{color:#526581}
+#sf-ai-body .sf-follow-location{color:#2b5279}
+`;
     document.head.append(style);
     $("#ai-status").insertAdjacentHTML("afterend", `<div role="group" aria-label="AI 상담 공고 종류">
       <button type="button" class="btn small on" data-ai-mode="live" aria-pressed="true">실제 공고</button>
