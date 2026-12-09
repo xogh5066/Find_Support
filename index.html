@@ -118,6 +118,7 @@
         </div>
         <button type="button" id="restart" class="btn small">다시 진단</button>
       </div>
+      <div class="sf-ai-follow-actions"><button type="button" id="reco-ai" class="btn primary">이 결과로 AI 상담하기</button></div>
       <div id="reco-list" class="cards" tabindex="-1"></div>
       <nav id="reco-pages" class="sf-pages" aria-label="맞춤 결과 페이지" hidden></nav>
       <a class="btn ghost sf-more-support" href="#view-explore">지원사업 더 보기 →</a>
@@ -142,10 +143,14 @@
       <div id="ex-list" class="cards" tabindex="-1"></div>
       <nav id="ex-pages" class="sf-pages" aria-label="지원사업 탐색 페이지" hidden></nav>
     </section>
-    <!-- 3. 내 지원 -->
+
+    <!-- 3. 마감 일정 -->
+
+
+    <!-- 4. 내 지원 -->
     <section id="mine" class="panel" data-subview="mine" tabindex="-1">
       <div class="panel-head">
-        <span class="step">3</span>
+        <span class="step">4</span>
         <div class="grow">
           <h2>내 지원 관리</h2>
           <p class="muted">저장한 제도의 진행 단계, 서류 준비 상황, 공고 변경 여부를 관리합니다.</p>
@@ -351,7 +356,7 @@
   </dialog>
   <script src="js/engine.js?v=regional-filter-v3"></script>
   <script src="data/programs.js"></script>
-  <script src="app.js?v=regional-reco20-v4"></script>
+  <script src="app.js?v=ai-followup-v1"></script>
 
 <script>
 (() => {
